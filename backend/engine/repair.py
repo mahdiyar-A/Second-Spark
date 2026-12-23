@@ -18,10 +18,14 @@ def spare(model: BoardModel, ref: str) -> str:
     part, kind = model.board.parts[ref], model.kinds[ref]
     size = re.search(r"_(0201|0402|0603|0805|1206|1210|2512)_", part.footprint)
     words = {"led": "LED", "ferrite": "coil or ferrite bead", "chip": "chip", "other": "part"}.get(kind, kind)
-    value = "" if part.value.lower() in ("led", "~", "", kind) else f"{part.value} "
-    shape = (
-        f", size {size[1]} ({_SIZES.get(size[1], 'large')})" if size else f", package {part.footprint.split('_')[0]}"
-    )
+    name = re.sub(r"^D_", "", part.value).replace("_", " ")
+    value = "" if name.lower() in ("led", "~", "", kind) else f"{name} "
+    if kind == "fuse" and "fuse" in value.lower():
+        words, value = value.strip(), ""
+    case = re.sub(r"^(CP?|D|L|R|LED|Fuse)_", "", part.footprint).split("_")[0].replace("EIA-", "")
+    shape = f", package {case}" if kind != "connector" else ""
+    if size:
+        shape = f", size {size[1]} ({_SIZES.get(size[1], 'large')})"
     return f"{value}{words}{shape}"
 
 

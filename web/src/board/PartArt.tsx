@@ -4,7 +4,8 @@ import { bodyBox, centre, chipFrame, lookOf, marking, nearestEdge, padHalf, pass
 
 type Frame = Pick<BoardView, 'width' | 'height'>
 
-export const ledTint = (value: string) => (/blue/i.test(value) ? 'blue' : 'red')
+/** The colour is written in the value or in the job. */
+export const ledTint = ({ value, job }: Pick<Part, 'value' | 'job'>) => /\b(blue|green)\b/i.exec(`${value} ${job}`)?.[1].toLowerCase() ?? 'red'
 
 const Rect = ({ b, r = 0.1, fill, ...rest }: { b: Box; r?: number; fill: string; stroke?: string; strokeWidth?: number; opacity?: number }) => (
   <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={r} fill={fill} {...rest} />
@@ -59,7 +60,7 @@ function Passive({ part }: { part: Part }) {
       {part.kind === 'led' && (
         <>
           <rect x={-l / 2 + cap * 0.7} y={-w / 2} width={l - 1.4 * cap} height={w} rx={w * 0.06} fill="#e9e6da" />
-          <rect x={-l * 0.24} y={-w * 0.4} width={l * 0.48} height={w * 0.8} rx={w * 0.2} fill={`url(#dome-${ledTint(part.value)})`} />
+          <rect x={-l * 0.24} y={-w * 0.4} width={l * 0.48} height={w * 0.8} rx={w * 0.2} fill={`url(#dome-${ledTint(part)})`} />
           <path d={`M${-l * 0.02} ${-w * 0.16}L${l * 0.07} 0L${-l * 0.02} ${w * 0.16}`} fill="none" stroke="#fff" opacity="0.4" strokeWidth={w * 0.05} />
           <ellipse cx={-l * 0.1} cy={-w * 0.2} rx={l * 0.07} ry={w * 0.09} fill="#fff" opacity="0.7" />
           <path d={`M${-l / 2 + cap * 0.95} ${-w / 2}v${w}`} stroke="#2f8f56" strokeWidth={w * 0.1} />
@@ -233,7 +234,7 @@ export const PartArt = memo(function PartArt({ part, board }: { part: Part; boar
       return (
         <g>
           <Rect b={b} r={0.2} fill="url(#epoxy)" />
-          <text x={x} y={y + b.h * 0.08} fontSize={Math.min(b.h * 0.26, 1)} textAnchor="middle" fill="#b9c2c4" className="laser">{part.value}</text>
+          <text x={x} y={y + b.h * 0.08} fontSize={Math.min(b.h * 0.26, 1, (b.w * 1.4) / part.value.length)} textAnchor="middle" fill="#b9c2c4" className="laser">{part.value}</text>
         </g>
       )
     }

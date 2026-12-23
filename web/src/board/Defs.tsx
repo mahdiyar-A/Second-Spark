@@ -28,6 +28,10 @@ export function Defs() {
         <radialGradient id="dome-blue" cx="0.36" cy="0.32" r="0.8">
           <stop offset="0" stopColor="#d3ecff" /><stop offset="0.35" stopColor="#5d9cd6" /><stop offset="1" stopColor="#22507f" />
         </radialGradient>
+        <radialGradient id="dome-green" cx="0.36" cy="0.32" r="0.8">
+          <stop offset="0" stopColor="#d9ffe2" /><stop offset="0.35" stopColor="#4fd07a" /><stop offset="1" stopColor="#0f7a3a" />
+        </radialGradient>
+        <radialGradient id="glow-green"><stop offset="0" stopColor="#f1fff4" /><stop offset="0.16" stopColor="#7ff0a0" stopOpacity="0.9" /><stop offset="0.5" stopColor="#2fbf62" stopOpacity="0.28" /><stop offset="1" stopColor="#2fbf62" stopOpacity="0" /></radialGradient>
         <radialGradient id="glow-red"><stop offset="0" stopColor="#fff3d6" /><stop offset="0.16" stopColor="#ff8a5c" stopOpacity="0.9" /><stop offset="0.5" stopColor="#ff5a3c" stopOpacity="0.28" /><stop offset="1" stopColor="#ff5a3c" stopOpacity="0" /></radialGradient>
         <radialGradient id="glow-blue"><stop offset="0" stopColor="#f2faff" /><stop offset="0.16" stopColor="#7cc4ff" stopOpacity="0.9" /><stop offset="0.5" stopColor="#3f8fe0" stopOpacity="0.28" /><stop offset="1" stopColor="#3f8fe0" stopOpacity="0" /></radialGradient>
         <radialGradient id="glow-warm"><stop offset="0" stopColor="#fffaf0" /><stop offset="0.16" stopColor="#ffd98a" stopOpacity="0.9" /><stop offset="0.5" stopColor="#ffc247" stopOpacity="0.28" /><stop offset="1" stopColor="#ffc247" stopOpacity="0" /></radialGradient>

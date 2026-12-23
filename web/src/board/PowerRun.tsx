@@ -53,7 +53,7 @@ export function PowerRun({ board, onDone }: { board: BoardView; onDone: () => vo
       })}
       {leds.filter((p) => lit.has(p.ref)).map((p) => {
         const f = passiveFrame(p)
-        return <Glow key={p.ref} x={f.cx} y={f.cy} r={13} tint={ledTint(p.value)} delay={at(plan.length)} />
+        return <Glow key={p.ref} x={f.cx} y={f.cy} r={13} tint={ledTint(p)} delay={at(plan.length)} />
       })}
       {leds.length === 0 && pin && (
         <g className={css.lampIn}>

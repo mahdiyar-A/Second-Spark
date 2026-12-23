@@ -39,7 +39,7 @@ test('a practice case can be solved with the keyboard alone', async ({ page }) =
   await expect(docket).toBeVisible()
   // Enter swaps the part, takes every reading again and closes the case.
   const sheet = page.getByRole('dialog', { name: 'Case file' })
-  for (let i = 0; i < 90 && !(await sheet.isVisible()); i++) {
+  for (let i = 0; i < 90 && (await page.getByRole('dialog').count()) && !(await sheet.isVisible()); i++) {
     await page.keyboard.press('Enter')
     await page.waitForTimeout(350)
   }

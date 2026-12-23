@@ -49,7 +49,7 @@ export function Signs({ board, lit, hot, points }: { board: BoardView; lit: stri
         const part = board.parts.find((p) => p.ref === ref)
         if (!part) return null
         const [x, y] = ledSpot(part, board)
-        return <circle key={ref} cx={x} cy={y} r="6.5" fill={`url(#glow-${ledTint(part.value)})`} className={css.glow} />
+        return <circle key={ref} cx={x} cy={y} r="6.5" fill={`url(#glow-${ledTint(part)})`} className={css.glow} />
       })}
       {warm && (
         <g className={css.hot}>

@@ -1,14 +1,18 @@
 import type { PartKind } from '../api/types'
 import { marking } from '../board/geometry'
+import { ledTint } from '../board/PartArt'
+import { useGame } from '../case/game'
 
 /**
  * Each suspect stands facing you on its own metal legs, 44 by 44 with the legs starting at the bottom edge.
  * `ghost` is the outline left behind once a suspect is cleared.
  */
 export function Figure({ kind, value, name, ghost }: { kind: PartKind; value: string; name: string; ghost?: boolean }) {
+  const { s } = useGame()
+  const own = s.board?.parts.find((p) => p.ref === name)
   return (
     <svg viewBox="0 0 44 44" aria-hidden="true" data-ghost={ghost || undefined}>
-      <Body kind={kind} value={value} name={name} />
+      <Body kind={kind} value={value} name={name} tint={ledTint(own ?? { value, job: '' })} />
     </svg>
   )
 }
@@ -21,7 +25,7 @@ export const LEGS: Record<PartKind | 'unknown', number[]> = {
 
 const Ink = '#14212a'
 
-function Body({ kind, value, name }: { kind: PartKind; value: string; name: string }) {
+function Body({ kind, value, name, tint }: { kind: PartKind; value: string; name: string; tint: string }) {
   switch (name === '?' ? 'unknown' : kind) {
     case 'unknown':
       return (
@@ -82,7 +86,6 @@ function Body({ kind, value, name }: { kind: PartKind; value: string; name: stri
         </g>
       )
     case 'led': {
-      const tint = /blue/i.test(value) ? 'blue' : 'red'
       return (
         <g>
           <path d="M9 37V20a13 13 0 0 1 26 0v17z" fill={`url(#dome-${tint})`} stroke={Ink} />
