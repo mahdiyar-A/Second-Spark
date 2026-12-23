@@ -1,0 +1,19 @@
+.form { position: relative; width: min(980px, 96%); display: grid; grid-template-columns: 300px 1fr; gap: 14px 34px; padding: 26px 30px 18px; background: var(--slip); color: var(--ink); border-radius: 2px; box-shadow: 0 2px 0 #b9c4c6, 0 14px 26px #14212a66; }
+.form fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.form legend, .say { font: 700 17px/1.3 var(--text); padding: 0; margin-bottom: 6px; }
+.pick label { display: flex; align-items: center; gap: 12px; min-height: 84px; padding: 6px 10px; border: 2px solid transparent; border-bottom: 1px dashed #8fa0a7; font-weight: 600; cursor: pointer; }
+.pick label:has(input:checked) { border: 2px solid var(--ink); background: #ffe3a6; }
+.pick label:has(:focus-visible) { outline: 3px solid var(--focus); }
+.pick input { position: absolute; opacity: 0; }
+.pic { width: 104px; } .pic svg { display: block; width: 100%; max-height: 74px; }
+.rest { display: grid; align-content: start; gap: 14px; justify-items: start; }
+.signs label { display: flex; align-items: center; gap: 11px; min-height: 40px; font-size: 16.5px; cursor: pointer; }
+.signs input { width: 21px; height: 21px; accent-color: var(--ink); }
+.say { display: grid; width: 100%; gap: 5px; }
+.say textarea { width: 100%; padding: 8px 11px; border: 2px solid var(--ink); border-radius: 4px; background: #fff; color: #1d3a6e; font: 400 18px/1.35 var(--hand); resize: vertical; }
+.say textarea::placeholder { color: #5f7078; }
+.bad { margin: 0; font-weight: 600; color: #9b2010; }
+.go { min-height: 48px; padding: 0 24px; border: 0; border-radius: 7px; background: linear-gradient(#ffcb5c, #f4ae1f); color: var(--ink); font: 700 17.5px var(--text); cursor: pointer; box-shadow: 0 4px 0 #a86d08, inset 0 1px 0 #ffe7ae; }
+.go:hover { background: #ffd67d; }
+.data { grid-column: 1 / -1; margin: 6px 0 0; padding-top: 9px; border-top: 1.5px solid #8fa0a7; font-size: 14px; line-height: 1.4; }
+@media (max-width: 960px) { .form { grid-template-columns: 1fr; width: 100%; padding: 22px 16px 14px; } .pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .pick legend { grid-column: 1 / -1; } .pick label { flex-direction: column; justify-content: center; gap: 4px; text-align: center; font-size: 14px; line-height: 1.15; padding: 7px 3px; } .pic { width: 74px; } }

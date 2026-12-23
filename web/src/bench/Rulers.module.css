@@ -1,0 +1,9 @@
+.rulers { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.rulers canvas { position: absolute; }
+.rulers i { position: absolute; left: 0; top: 0; opacity: 0; }
+.rulers i::before { content: ''; position: absolute; border: 5px solid transparent; }
+.rulers i[data-axis='x']::before { left: -5px; top: 0; border-top-color: var(--probe-red); }
+.rulers i[data-axis='y']::before { left: 0; top: -5px; border-left-color: var(--probe-red); }
+.rulers i::after { content: attr(data-mm); position: absolute; left: 7px; top: 15px; padding: 0 4px; font: 500 10px/15px var(--mono); font-stretch: 78%; font-style: normal; background: var(--ink); color: #fff; border-radius: 2px; }
+.rulers i[data-axis='y']::after { left: 16px; top: -7px; }
+@media (max-width: 960px) { .rulers { display: none; } }

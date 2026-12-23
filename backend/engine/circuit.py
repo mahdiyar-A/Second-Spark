@@ -193,6 +193,10 @@ class Ohmmeter:
     inverse: np.ndarray
 
     def between(self, a: str, b: str = GND) -> float:
+        if a == b:
+            return 0.0
+        if any(n != GND and n not in self.index for n in (a, b)):
+            return math.inf  # nothing conducts from that point
         i, j, z = self.index.get(a), self.index.get(b), self.inverse
         ohms = 0.0
         if i is not None:

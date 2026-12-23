@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Iterator, Union
-
-Node = Union[str, list]
+from collections.abc import Iterator
 
 _TOKEN = re.compile(r'\s*(?:(\()|(\))|"((?:[^"\\]|\\.)*)"|([^\s()"]+))', re.DOTALL)
 _ESCAPE = re.compile(r"\\(.)", re.DOTALL)

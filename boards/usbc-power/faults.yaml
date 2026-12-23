@@ -1,0 +1,24 @@
+# Fault modes to suspect, with a starting weight for how often each is seen.
+faults:
+  J1: {open: 1.5}
+  U1: {dead: 1.4, short: 0.6, wrong: 0.4, through: 0.4}
+  C1: {short: 0.8}
+  C2: {short: 0.8}
+  C3: {short: 0.8}
+  R1: {open: 0.8, wrong: 0.4, short: 0.2}
+  R2: {open: 0.8, wrong: 0.4, short: 0.2}
+  J2: {open_1: 0.4, open_2: 1.0}
+
+checks:
+  - Shorted capacitors and chips
+  - A dead or wrong regulator
+  - Broken or wrong resistors
+  - Broken solder joints on connectors
+outside:
+  - Faults that come and go
+  - Capacitors that have lost their capacity, because a meter on volts or ohms cannot see them
+  - A bad USB cable or charger; check those first
+
+# Real problems the engine has no entry for. Used to test that it admits it does not know.
+unlisted:
+  - {part: C2, mode: faded, label: C2 has lost its capacity and the 3.3 V ripples, symptoms: [no_power]}

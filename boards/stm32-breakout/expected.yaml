@@ -1,0 +1,159 @@
+# Circuit facts and healthy readings, written by hand from the schematic and datasheets.
+name: STM32 bench controller
+blurb: The bigger sibling. Reset and boot buttons, a second light and four headers, so there are more places to hide.
+difficulty: 3
+minutes: 6
+mask: black
+source:
+  url: https://github.com/oxfordfish/stm32f103c8t6-breakout-board
+  commit: 2cbef88a615851a7727c36f13659dbad1148afbb
+  author: oxfordfish
+  licence: CERN-OHL-P-2.0
+  built: The designer says it was sent to be made and is untested.
+
+ground: [GND]
+power: [VBUS, +3.3V, +3.3VA]
+net_labels:
+  VBUS: 5 V from USB
+  +3.3V: 3.3 V rail
+  +3.3VA: clean 3.3 V for the analog side
+  GND: ground
+  /PWR_LED_K: low side of the power light
+  /NRST: reset line
+  /BOOT0: boot mode pin
+  /USB_D+: USB data plus
+  /USB_D-: USB data minus
+  /I2C2_SCL: I2C clock
+  /I2C2_SDA: I2C data
+  /HSE_IN: crystal, input side
+  /HSE_OUT: crystal, output side
+  Net-(D2-A): high side of the blue light
+  Net-(D2-K): low side of the blue light
+
+supply: {part: USB, net: VBUS, pad: "1", volts: 5.0, limit: 1.5}
+regulators:
+  U1: {in: VBUS, out: +3.3V, volts: 3.3, dropout: 1.1, limit: 1.0, off_in: 50000, off_out: 30000}
+resistors: {R1: 1500, R2: 10000, R3: 1500, R4: 1500, R5: 1500, R6: 1500, R7: 10000}
+ferrites: {FB1: 0.2}
+leds: {D1: 1.9, D2: 2.8}
+loads:
+  - {part: U2, net: +3.3V, running: 95, unpowered: 25000}
+  - {part: U2, net: +3.3VA, running: 8000, unpowered: 40000}
+pulls:
+  - {part: U2, from: +3.3V, to: /NRST, ohms: 40000}
+switches:
+  RST: {pin: /NRST, stuck_on: GND}
+  BOOT: {pin: /BOOT0, stuck_on: +3.3V}
+headers: {SWD: ["1"], USART: ["1"], I2C: ["1"], CAN: ["1"]}
+
+jobs:
+  USB: The USB socket. All the power comes in here, and the computer talks to the chip through it.
+  U1: The voltage regulator. It turns 5 V into 3.3 V.
+  U2: The main chip. It runs the program.
+  C1: Smooths the 5 V going into the regulator.
+  C2: Keeps the regulator's 3.3 V output steady.
+  C6: A small energy store for the 3.3 V rail.
+  C5: A small energy store beside the main chip.
+  C7: Keeps the main chip's supply clean at one of its power pins.
+  C8: Keeps the main chip's supply clean at one of its power pins.
+  C9: Keeps the main chip's supply clean at one of its power pins.
+  C10: Keeps the main chip's supply clean at one of its power pins.
+  C3: Cleans the supply for the chip's analog side.
+  C4: Cleans the supply for the chip's analog side.
+  C11: Holds the reset line steady so the chip does not restart by accident.
+  C12: Helps the crystal start, on the input side.
+  C13: Helps the crystal start, on the output side.
+  FB1: Lets 3.3 V through to the analog side but blocks fast noise.
+  D1: The red power light.
+  D2: The blue light that your program can switch on.
+  R1: Limits the current through the red power light.
+  R2: Holds the boot pin low so the chip runs your program.
+  R3: Tells the computer that a USB device is here.
+  R4: Pulls the I2C clock line up to 3.3 V.
+  R5: Pulls the I2C data line up to 3.3 V.
+  R6: Limits the current through the blue light.
+  R7: Pulls the reset line up so the chip can run.
+  RST: The reset button.
+  BOOT: The boot button. Hold it at power-up to load a new program.
+  Y1: The crystal. It gives the chip its heartbeat.
+  SWD: The programming header.
+  USART: The serial header.
+  I2C: The I2C header, for sensors.
+  CAN: The CAN bus header.
+
+chip_dead: &chip_dead
+  any:
+    - {below: [+3.3V, 2.9]}
+    - {above: [+3.3V, 3.8]}
+    - {below: [+3.3VA, 2.6]}
+    - {below: [/NRST, 2.0]}
+    - {above: [/BOOT0, 1.6]}
+    - {shorted: /HSE_IN}
+    - {shorted: /HSE_OUT}
+
+symptoms:
+  dark:
+    label: The power light is off
+    when: {led_off: D1}
+    complaint: No light, nothing. It's just dead.
+    look: Plug the board in. Is the red power light D1 off?
+  no_run:
+    label: The program does not start
+    when: *chip_dead
+    complaint: It worked yesterday. Today my program just doesn't run.
+    look: Plug the board in. Does the program fail to start?
+  no_usb:
+    label: The computer does not see it over USB
+    when: {any: [*chip_dead, {below: [/USB_D+, 2.6]}]}
+    complaint: I plug it in and the computer doesn't notice it at all.
+    look: Plug it into a computer. Does the computer fail to notice it?
+  no_sensor:
+    label: The sensor on the I2C header is not found
+    when: {any: [{below: [/I2C2_SCL, 2.3]}, {below: [/I2C2_SDA, 2.3]}, {below: [I2C.1, 3.0]}]}
+    complaint: My sensor on the I2C pins stopped answering.
+  no_header:
+    label: A module on the serial, CAN or programming header gets no power
+    when: {any: [{below: [SWD.1, 3.0]}, {below: [USART.1, 3.0]}, {below: [CAN.1, 3.0]}]}
+    complaint: The little module I hang on the side pins gets no power any more.
+  no_blue:
+    label: The blue light never comes on
+    when: {any: [*chip_dead, {broken: [D2, R6]}]}
+    complaint: The blue light should blink, and it never does.
+    look: The test program blinks the blue light D2. Does it stay off?
+  hot:
+    label: Something gets hot, or USB cuts out
+    when: {amps_above: 0.3}
+    complaint: It gets really warm and my laptop says the USB device draws too much power.
+    look: Does USB cut out, or does anything smell or feel warm from a few centimetres away?
+
+expected:
+  V:VBUS: {low: 4.75, high: 5.25, why: USB allows 4.75 to 5.25 V}
+  V:+3.3V: {low: 3.2, high: 3.4, why: The regulator is a 3.3 V part}
+  V:+3.3VA: {low: 3.2, high: 3.4, why: FB1 passes the 3.3 V rail straight through}
+  V:/PWR_LED_K: {low: 1.1, high: 1.7, why: The red light uses up about 1.9 V of the 3.3 V}
+  V:/NRST: {low: 3.0, high: 3.4, why: R7 and a pull-up inside the chip hold reset high}
+  V:/BOOT0: {low: 0, high: 0.3, why: R2 holds it low while the button is not pressed}
+  V:/USB_D+: {low: 2.9, high: 3.4, why: R3 pulls this line up to 3.3 V}
+  V:/I2C2_SCL: {low: 3.0, high: 3.4, why: R4 pulls this line up to 3.3 V}
+  V:/I2C2_SDA: {low: 3.0, high: 3.4, why: R5 pulls this line up to 3.3 V}
+  V:SWD.1: {low: 3.2, high: 3.4, why: Pin 1 is wired straight to the 3.3 V rail}
+  V:USART.1: {low: 3.2, high: 3.4, why: Pin 1 is wired straight to the 3.3 V rail}
+  V:I2C.1: {low: 3.2, high: 3.4, why: Pin 1 is wired straight to the 3.3 V rail}
+  V:CAN.1: {low: 3.2, high: 3.4, why: Pin 1 is wired straight to the 3.3 V rail}
+  R:VBUS: {low: 5000, high: null, why: Nothing on this rail should conduct much with the power off}
+  R:+3.3V: {low: 2000, high: null, why: Only the chips load this rail with the power off}
+  R:+3.3VA: {low: 2000, high: null, why: Joined to the 3.3 V rail through FB1}
+  R:/NRST: {low: 15000, high: 100000, why: R7 joins it to the 3.3 V rail and that rail leaks a little through the chips}
+  R:/HSE_IN: {low: 100000, high: null, why: Only C12 and the crystal are on this line}
+  R:/HSE_OUT: {low: 100000, high: null, why: Only C13 and the crystal are on this line}
+  R:/BOOT0: {low: 9000, high: 11000, why: R2 joins it to ground}
+  R:R1: {low: 1400, high: 1600, why: The part is marked 1k5}
+  R:R3: {low: 1400, high: 1600, why: The part is marked 1k5}
+  R:R4: {low: 1400, high: 1600, why: The part is marked 1k5}
+  R:R5: {low: 1400, high: 1600, why: The part is marked 1k5}
+  R:R6: {low: 1400, high: 1600, why: The part is marked 1k5}
+  R:R7: {low: 9000, high: 11000, why: The part is marked 10k}
+  R:FB1: {low: 0, high: 2, why: A ferrite bead is almost a plain wire to a meter}
+  D:D1: {low: 1.6, high: 2.2, why: A red LED drops about 1.9 V}
+  D:D2: {low: 2.4, high: 3.2, why: A blue LED drops about 2.8 V}
+  C:USB: {low: 0, high: 2, why: The socket contact should join straight to the 5 V copper}

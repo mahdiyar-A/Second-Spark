@@ -1,0 +1,61 @@
+# Circuit facts and healthy readings, written by hand from the schematic and datasheets.
+name: USB-C power board
+blurb: Takes 5 V from a USB-C charger and turns it into a steady 3.3 V on a three-pin header.
+difficulty: 1
+minutes: 2
+mask: blue
+source:
+  url: https://github.com/hundfeyr-web/usbc-breakout
+  commit: 1e98523f83584bc7cd881afb0048587fa7ef3cc2
+  author: Hundaol Feyera Assefa
+  licence: MIT
+  built: The designer says this board has not been built or tested.
+
+ground: [GND]
+power: [+5V, +3V3]
+net_labels: {+5V: 5 V from USB, +3V3: 3.3 V rail, GND: ground, Net-(J1-CC1): CC1 signal, Net-(J1-CC2): CC2 signal}
+
+# A USB-C charger stays off until it sees about 5.1 kΩ to ground on the CC pin that the plug is using.
+supply: {part: J1, net: +5V, pad: A4, volts: 5.0, limit: 1.5, cc: Net-(J1-CC1), cc_flipped: Net-(J1-CC2)}
+regulators:
+  U1: {in: +5V, out: +3V3, volts: 3.3, dropout: 0.25, limit: 0.6, off_in: 60000, off_out: 40000}
+resistors: {R1: 5100, R2: 5100}
+headers: {J2: ["1", "2"]}
+
+jobs:
+  J1: The USB-C socket. All the power comes in here.
+  U1: The voltage regulator. It turns 5 V into a steady 3.3 V.
+  C1: Smooths the 5 V going into the regulator.
+  C2: Keeps the regulator's 3.3 V output steady.
+  C3: Soaks up fast ripples on the 3.3 V rail.
+  R1: Tells the charger that something is plugged in, when the plug is one way up.
+  R2: Tells the charger that something is plugged in, when the plug is the other way up.
+  J2: The three-pin header that hands out 5 V, 3.3 V and ground.
+
+symptoms:
+  no_power:
+    label: What I plug into the header gets no power
+    when: {any: [{below: [J2.2, 3.0]}, {above: [J2.2, 3.6]}]}
+    complaint: I plugged my sensor into the three pins and it's completely dead.
+  one_way:
+    label: It only works with the USB plug one way up
+    when: {flip_differs: J2.2}
+    complaint: Weird one. It works if I turn the USB plug over, but not the other way.
+    look: Turn the USB-C plug over. Does the board behave differently?
+  hot:
+    label: Something gets hot, or the charger cuts out
+    when: {amps_above: 0.35}
+    complaint: My charger keeps clicking off and the board gets warm.
+    look: Does the charger cut out, or does anything smell or feel warm from a few centimetres away?
+
+expected:
+  V:+5V: {low: 4.75, high: 5.25, why: USB allows 4.75 to 5.25 V}
+  V:+5V@flip: {low: 4.75, high: 5.25, why: A healthy USB-C socket works either way up}
+  V:+3V3: {low: 3.2, high: 3.4, why: The regulator is a 3.3 V part}
+  V:J2.1: {low: 4.75, high: 5.25, why: Pin 1 is wired straight to the 5 V rail}
+  V:J2.2: {low: 3.2, high: 3.4, why: Pin 2 is wired straight to the 3.3 V rail}
+  R:+5V: {low: 5000, high: null, why: Nothing on this rail should conduct with the power off}
+  R:+3V3: {low: 5000, high: null, why: Nothing on this rail should conduct with the power off}
+  R:R1: {low: 4900, high: 5300, why: The part is marked 5.1 kΩ}
+  R:R2: {low: 4900, high: 5300, why: The part is marked 5.1 kΩ}
+  C:J1: {low: 0, high: 2, why: The socket contact should join straight to the 5 V copper}

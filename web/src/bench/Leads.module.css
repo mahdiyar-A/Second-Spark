@@ -1,0 +1,13 @@
+.leads { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; overflow: hidden; }
+@media (max-width: 960px) { .leads { z-index: 2; } }
+.wire, .shine, .shade { fill: none; stroke-linecap: round; }
+.wire { stroke-width: 6.5; stroke: #8f2113; }
+.wire[data-lead='black'] { stroke: #12171a; }
+.shine { stroke-width: 2; stroke: #e4604a; transform: translate(-0.8px, -1.3px); }
+.shine[data-lead='black'] { stroke: #56636a; }
+.shade { stroke: #0e1a20; stroke-width: 7; opacity: 0.22; transform: translate(5px, 9px); }
+.dark { fill: #0e1a20; opacity: 0.26; }
+.dimple { fill: none; stroke: #fff; stroke-width: 2.5; opacity: 0; }
+.probe[data-free] { pointer-events: auto; cursor: grab; }
+.probe[data-free]:active { cursor: grabbing; }
+.mark { font-family: var(--mono); font-weight: 600; font-stretch: 78%; }

@@ -1,0 +1,31 @@
+.wrap { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: 16px 10px calc(var(--rail) + 12px); background: #14212a70; animation: dim 0.25s; overflow: auto; }
+.docket { position: relative; width: min(620px, 100%); padding: 20px 26px 22px; background: var(--slip); color: var(--ink); border-radius: 2px; box-shadow: 0 2px 0 #b9c4c6, 0 24px 50px #0a141a99; animation: in 0.5s cubic-bezier(0.2, 1.1, 0.3, 1); }
+.docket::before { content: ''; position: absolute; left: 12px; top: 26px; bottom: 26px; width: 7px; background: radial-gradient(circle at 50% 50%, #5d737d 0 3px, transparent 3.4px) 0 0 / 7px 22px; }
+.docket:focus { outline: none; }
+.kind { display: flex; gap: 12px; align-items: baseline; margin: 0 0 8px 6px; font: 600 15px var(--text); color: #40535c; }
+.kind b { font: 600 12.5px var(--mono); font-stretch: 78%; }
+.docket header { display: flex; gap: 16px; align-items: center; margin: 0 30px 8px 6px; }
+.docket header svg { width: 74px; height: 74px; flex: none; }
+.docket h2 { margin: 0; font: 700 29px/1.1 var(--text); text-wrap: balance; }
+.docket header p { margin: 4px 0 0; font-size: 17px; line-height: 1.35; }
+.reason { margin: 0 0 4px 6px; font-size: 16px; line-height: 1.4; }
+.cols { display: grid; grid-template-columns: 1.6fr 1fr; gap: 22px; margin: 12px 0 0 6px; }
+.docket h3 { margin: 0; padding-bottom: 3px; font: 700 15px var(--text); border-bottom: 1.5px solid var(--ink); }
+.docket ul { list-style: none; margin: 0; padding: 0; }
+.docket li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px dashed #7f9199; font-size: 15px; line-height: 1.25; }
+.docket li b { font: 700 13.5px/1.4 var(--mono); font-stretch: 78%; white-space: nowrap; }
+.refs { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 0; font-size: 14.5px; }
+.refs span { padding: 1px 6px; font: 600 12.5px/1.5 var(--mono); font-stretch: 78%; border: 1.5px solid #40535c; border-radius: 3px; }
+.refs span[data-out] { text-decoration: line-through; color: #40535c; border-color: #9eadb3; }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 20px 0 0 6px; }
+.main { display: inline-flex; align-items: center; justify-content: center; gap: 11px; min-height: 50px; padding: 0 22px; border: 0; border-radius: 7px; background: linear-gradient(#ffcb5c, #f4ae1f); color: var(--ink); font: 700 18px var(--text); cursor: pointer; box-shadow: 0 4px 0 #a86d08, 0 6px 8px #14212a4d, inset 0 1px 0 #ffe7ae; }
+.main:hover { background: linear-gradient(#ffd67d, #f8b93a); }
+.main:active { transform: translateY(3px); box-shadow: 0 1px 0 #a86d08; }
+.plain { min-height: 40px; border: 0; background: none; color: var(--ink); font: 600 16px var(--text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.refuse { display: grid; gap: 9px; justify-items: start; margin: 16px 0 0 6px; }
+.refuse label { font-weight: 600; } .refuse small { font-weight: 400; font-size: 14px; }
+.refuse textarea { width: 100%; padding: 8px 10px; border: 2px solid var(--ink); border-radius: 4px; font: 500 16px/1.35 var(--text); resize: vertical; }
+@keyframes in { from { transform: translateY(-110%) rotate(-2deg); } }
+@keyframes dim { from { opacity: 0; } }
+@media (max-width: 600px) { .docket { padding: 18px 16px 18px 20px; } .docket::before { left: 6px; } .docket h2 { font-size: 23px; } .docket header { gap: 11px; } .docket header svg { width: 54px; height: 54px; } .cols { grid-template-columns: 1fr; gap: 12px; } .main { width: 100%; } .main kbd { display: none; } }
+@media (prefers-reduced-motion: reduce) { .docket, .wrap { animation: none; } }

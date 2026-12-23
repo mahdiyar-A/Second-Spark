@@ -1,0 +1,47 @@
+# Fault modes to suspect, with a starting weight for how often each is seen.
+faults:
+  J1: {open: 1.5}
+  U2: {dead: 1.4, short: 0.6, wrong: 0.3, through: 0.4}
+  U1: {short: 0.9}
+  C11: {short: 0.7}
+  C12: {short: 0.7}
+  C13: {short: 0.6}
+  C7: {short: 0.5}
+  C1: {short: 0.4}
+  C2: {short: 0.4}
+  C3: {short: 0.4}
+  C4: {short: 0.4}
+  C5: {short: 0.4}
+  C6: {short: 0.5}
+  C8: {short: 0.6}
+  C9: {short: 0.4}
+  C10: {short: 0.4}
+  FB1: {open: 0.6}
+  D1: {open: 0.9}
+  R1: {open: 0.3}
+  R2: {open: 0.6, wrong: 0.4}
+  R3: {open: 0.5, wrong: 0.3}
+  R4: {open: 0.5, wrong: 0.3}
+  R5: {open: 0.5, wrong: 0.3}
+  SW1: {stuck: 0.8}
+  J2: {open_1: 0.4}
+  J3: {open_1: 0.4}
+  J4: {open_1: 0.6}
+
+checks:
+  - Shorted capacitors and chips
+  - A dead or wrong regulator
+  - Broken or wrong resistors, and a broken light
+  - Broken solder joints on connectors
+  - A stuck switch
+outside:
+  - Faults that come and go
+  - Problems in the program itself
+  - A crystal that does not start, because a normal meter disturbs it
+  - Capacitors that have lost their capacity
+  - A main chip that is broken inside but still takes power normally
+
+# Real problems the engine has no entry for. Used to test that it admits it does not know.
+unlisted:
+  - {part: Y1, mode: silent, label: The crystal Y1 does not start, symptoms: [no_run, no_usb]}
+  - {part: U1, mode: burnt_pin, label: The USB pin inside U1 is burnt out, symptoms: [no_usb]}

@@ -1,0 +1,16 @@
+.bench { position: absolute; inset: 0; z-index: 0; overflow: hidden; background: repeating-linear-gradient(1.2deg, #0000 0 5px, #6d4c2a22 5px 6px, #0000 6px 13px, #c29a6a22 13px 14px), linear-gradient(180deg, #a67d50, #8f693f); }
+.mat, .corner { background-color: var(--mat); background-attachment: fixed;
+  background-image: linear-gradient(#ffffff1c 1px, transparent 1px), linear-gradient(90deg, #ffffff1c 1px, transparent 1px), linear-gradient(#4a616c33 1px, transparent 1px), linear-gradient(90deg, #4a616c33 1px, transparent 1px);
+  background-size: 22px 22px; background-position: 0 1px, 1px 0, 0 0, 0 0; }
+.mat { position: absolute; inset: 9px 9px calc(var(--rail) + 5px); border-radius: 14px; overflow: hidden;
+  box-shadow: 0 3px 0 #4b606a, 0 5px 10px #3a240e88, inset 0 0 0 1.5px #a5b7be88; }
+.lamp { position: absolute; width: 150vmax; height: 150vmax; left: 50%; top: 50%; margin: -88vmax 0 0 -88vmax; background: radial-gradient(circle, #eaf4f43d 0, #eaf4f414 26%, transparent 42%, #1a2c3630 66%); transform: translate(calc(var(--lamp-x, 0) * -90px), calc(var(--lamp-y, 0) * -90px)); will-change: transform; }
+.marks { position: absolute; inset: 0; width: 100%; height: 100%; }
+.print { position: absolute; right: calc(var(--right) + 38px); bottom: 5px; margin: 0; font: 500 10px var(--mono); font-stretch: 78%; color: #3d535e; opacity: 0.75; }
+.studA { position: absolute; right: calc(var(--right) + 26px); top: 46%; width: 30px; opacity: 0.9; }
+.cord { position: absolute; right: -14px; bottom: calc(var(--rail) + 6px); width: 190px; display: none; }
+.scribble { position: absolute; left: 14px; bottom: calc(var(--rail) + 8px); font: 400 15px/1.15 var(--hand); color: #3a2510; }
+.corner { position: absolute; left: 9px; bottom: calc(var(--rail) + 5px); width: 96px; height: 52px; border-radius: 0 0 0 14px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); transform-origin: 100% 0; pointer-events: auto; transition: clip-path 0.45s cubic-bezier(0.3, 0.9, 0.3, 1); }
+.corner:hover { clip-path: polygon(82% 0, 100% 0, 100% 100%, 100% 100%); }
+@media (max-width: 960px) { .corner, .scribble, .studA, .print { display: none; } .mat { inset: 5px 5px calc(var(--rail) + 3px); border-radius: 10px; } }
+@media (prefers-reduced-motion: reduce) { .corner { transition: none; } .lamp { transform: none; } }

@@ -1,0 +1,11 @@
+.halo, .core { stroke-dasharray: 1 1; stroke-dashoffset: 1; opacity: 0; animation: flow linear forwards; }
+.halo { stroke: #ff9a3c; --o: 0.34; }
+.core { stroke: #fff1c2; --o: 1; }
+@keyframes flow { 0% { stroke-dashoffset: 1; opacity: var(--o); } 100% { stroke-dashoffset: 0; opacity: var(--o); } }
+.wake { fill: #ffe9b0; opacity: 0; animation: wake 0.9s ease-out both; }
+@keyframes wake { 0% { opacity: 0; } 18% { opacity: 0.55; } 100% { opacity: 0.05; } }
+.glow { opacity: 0; mix-blend-mode: screen; transform-box: fill-box; transform-origin: center; animation: light 1.1s cubic-bezier(0.2, 0.7, 0.3, 1) forwards; }
+@keyframes light { 0% { opacity: 0; transform: scale(0.1); } 22% { opacity: 1; transform: scale(0.7); } 30% { opacity: 0.35; } 40% { opacity: 1; } 100% { opacity: 1; transform: scale(1); } }
+.lampIn { animation: clip 0.5s 0.4s ease-out both; }
+@keyframes clip { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .halo, .core, .wake, .glow, .lampIn { animation-duration: 1ms !important; animation-delay: 0ms !important; } }

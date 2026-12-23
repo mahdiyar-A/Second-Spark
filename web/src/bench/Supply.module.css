@@ -1,0 +1,19 @@
+.supply { position: relative; pointer-events: auto; }
+.body { display: block; width: 100%; height: auto; overflow: visible; }
+.volts { font: 600 35px var(--mono); font-stretch: 85%; fill: #7a3527; }
+.volts[data-on] { fill: #ff7a52; }
+.tiny { font: 700 10px var(--text); text-anchor: middle; }
+.body text[x='38'].tiny { text-anchor: start; }
+.plate { font: 700 17px var(--text); fill: #14212a; }
+.state { font: 500 13.5px var(--text); fill: #14212a; }
+.lever { transform: rotate(180deg); transition: transform 0.22s cubic-bezier(0.4, 1.6, 0.5, 1); }
+.lever[data-on] { transform: none; }
+.guard { position: absolute; left: 57.4%; top: 12.5%; width: 32.6%; aspect-ratio: 98 / 120; padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 0; transition: transform 0.7s cubic-bezier(0.4, 0, 0.2, 1); transform: perspective(500px) rotateX(0); }
+.guard svg { width: 100%; height: 100%; display: block; }
+.guard span { position: absolute; left: 0; right: 0; bottom: 4%; font: 600 13px/1 var(--text); color: #fff; }
+.guard[data-open] { transform: perspective(500px) rotateX(157deg); cursor: default; }
+.guard:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 6px; }
+.supply[data-asked] .guard:not([data-open]) { animation: rattle 2.4s ease-in-out infinite; }
+@keyframes rattle { 0%, 80%, 100% { transform: perspective(500px) rotateX(0); } 86% { transform: perspective(500px) rotateX(20deg); } 92% { transform: perspective(500px) rotateX(3deg); } 96% { transform: perspective(500px) rotateX(9deg); } }
+@media (max-width: 960px) { .guard span { display: none; } }
+@media (prefers-reduced-motion: reduce) { .guard, .lever { transition: none; } .supply[data-asked] .guard:not([data-open]) { animation: none; outline: 3px solid #fff; border-radius: 6px; } }

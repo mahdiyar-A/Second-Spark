@@ -1,0 +1,21 @@
+.meter { position: relative; pointer-events: auto; }
+.body { display: block; width: 100%; height: auto; max-height: 100%; overflow: visible; }
+.seg { fill: #1d2a1e; opacity: 0.055; }
+.seg[data-on] { opacity: 0.95; }
+.lcd { color: #1d2a1e; font-family: var(--mono); font-stretch: 78%; font-weight: 600; fill: #1d2a1e; }
+.lcd text { opacity: 0.12; }
+.lcd text[data-on], .lcd .word, .lcd .unit { opacity: 1; }
+.word { font-size: 23px; text-anchor: middle; font-weight: 700; }
+.unit { font-size: 17px; font-weight: 700; }
+.glass { transition: fill 0.3s; }
+.dialText { font: 700 17px var(--text); text-anchor: middle; dominant-baseline: central; fill: currentColor; }
+.small { font: 600 9.5px var(--text); fill: #c9d4d8; text-anchor: middle; }
+.stop { color: #a9bac2; cursor: pointer; }
+.stop:hover { color: #fff; }
+.stop[data-on] { color: #ffc247; }
+.dial { cursor: pointer; }
+.dial:focus { outline: none; }
+.dial:focus-visible > circle { stroke: var(--focus); stroke-width: 5; opacity: 1; }
+.knob { transition: transform 0.42s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.battery { opacity: 0.85; }
+@media (prefers-reduced-motion: reduce) { .knob { transition: none; } }
