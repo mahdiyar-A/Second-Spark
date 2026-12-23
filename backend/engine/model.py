@@ -13,7 +13,7 @@ from pathlib import Path
 
 import yaml
 
-from backend.board.graph import kind_of, probe_point, role_of
+from backend.board.graph import ends_of, kind_of, probe_point, role_of
 from backend.board.parse import Board, load_board
 
 from .circuit import GND, Circuit, Led, Ohmmeter, Resistor, Solution, Source
@@ -76,6 +76,9 @@ class BoardModel:
         for ref in facts.get("switches", {}):
             self.kinds[ref] = "switch"
         self.symptoms: dict[str, dict] = facts["symptoms"]
+        self.one_way: dict[str, float] = {**facts.get("leds", {}), **facts.get("diodes", {})}  # volts each one takes
+        # Some chips make a small supply for themselves. They feed a rail like a regulator, but are not suspects as one.
+        self.feeds: dict[str, dict] = {**facts["regulators"], **facts.get("inner", {})}
 
     # ---- names
 
@@ -84,7 +87,8 @@ class BoardModel:
 
     def nets_of(self, ref: str) -> tuple[str, str]:
         part = self.board.parts[ref]
-        return self.node(part.pad("1").net), self.node(part.pad("2").net)
+        a, b = ends_of(self.board, ref)
+        return self.node(part.pad(a).net), self.node(part.pad(b).net)
 
     def role(self, net: str) -> str:
         return role_of(net, self.facts["ground"], self.facts["power"])
@@ -129,7 +133,7 @@ class BoardModel:
         c = self._core(fault, tol, removed)
         for load in self.facts.get("loads", []):
             c.resistors.append(Resistor(load["part"], load["net"], GND, load["unpowered"] * tol("off:" + load["net"])))
-        for ref, reg in self.facts["regulators"].items():
+        for ref, reg in self.feeds.items():
             c.resistors.append(Resistor(ref, reg["in"], GND, reg["off_in"] * tol("off:in")))
             c.resistors.append(Resistor(ref, reg["out"], GND, reg["off_out"] * tol("off:out")))
         return c
@@ -141,11 +145,12 @@ class BoardModel:
             c.resistors.append(Resistor(load["part"], load["net"], GND, load["running"] * tol("on:" + load["net"])))
         for pull in facts.get("pulls", []):
             c.resistors.append(Resistor(pull["part"], pull["from"], pull["to"], pull["ohms"] * tol("pull")))
-        for ref, volts in facts.get("leds", {}).items():
+        for ref, volts in self.one_way.items():
             if not (ref == part and mode == "open"):
                 cathode, anode = self.nets_of(ref)
-                c.leds.append(Led(ref, anode, cathode, volts * tol(ref)))
-        for ref, reg in facts["regulators"].items():
+                ohms_on = 0.1 if ref in facts.get("diodes", {}) else 15.0
+                c.leds.append(Led(ref, anode, cathode, volts * tol(ref), ohms_on))
+        for ref, reg in self.feeds.items():
             volts = reg["volts"] * tol(ref)
             if ref == part:
                 volts = {"dead": size, "wrong": size}.get(mode, volts)
@@ -173,10 +178,14 @@ class BoardModel:
             parts = self._heaters(net)
             if parts:
                 choices = tuple((ref, ref) for ref in parts) + (("none", "None of them"),)
+                feed = "" if net not in self.facts.get("inject", []) else (
+                    "The little regulator here gives too little current to warm a short, so unplug the board and feed "
+                    "this line 1 volt from a bench supply set to 1 amp at most. "
+                )  # fmt: skip
                 found.append(
                     Test(f"H:{net}", "heat", net, f"Which part on the {self.net_label(net)} warms up first?",
-                         "Put a drop of alcohol on each part and see which dries first, or use a thermal camera. "
-                         "Do not use your finger. Ignore the regulator; it always runs warm.",
+                         feed + "Put a drop of alcohol on each part and see which dries first, or use a thermal "
+                         "camera. Do not use your finger. Ignore the regulator; it always runs warm.",
                          True, HEAT_COST, "", why="On a healthy board none of them warms up", choices=choices,
                          healthy_choice="none")
                 )  # fmt: skip
@@ -241,6 +250,9 @@ class BoardModel:
                             low, high, why)  # fmt: skip
         raise ValueError(f"unknown test {test_id}")
 
+    def _joined(self, ref: str) -> set[str]:
+        return {self.node(p.net) for p in self.board.parts[ref].pads if p.net}
+
     def _heaters(self, net: str) -> list[str]:
         listed = self.fault_list["faults"]
         refs = {ref for ref, _ in self.board.nets[net]}
@@ -280,15 +292,17 @@ class BoardModel:
             supply = self.facts["supply"]
             ref, pad = probe_point(board, supply["net"], skip=supply["part"])
             return [point(supply["part"], str(supply["pad"]), "red"), point(ref, pad.number, "black")]
-        if target in board.parts:  # across a part; LEDs have the anode on pad 2
-            a, b = ("2", "1") if code == "D" else ("1", "2")
+        if target in board.parts:  # across a part; diodes have the anode second
+            a, b = ends_of(board, target)
+            if code == "D":
+                a, b = b, a
             return [point(target, a, "red"), point(target, b, "black")]
         ref, _, pin = target.partition(".")
         if ref in self.facts["headers"] and pin:
             red = point(ref, pin, "red")
         else:
-            regulator = next(iter(self.facts["regulators"]))
-            near = (board.parts[regulator].x, board.parts[regulator].y)
+            middle = board.parts[next(iter(self.feeds), self.facts["supply"]["part"])]
+            near = (middle.x, middle.y)
             ref, pad = probe_point(board, target, near, skip=self.facts["supply"]["part"])
             red = point(ref, pad.number, "red")
         ref, pad = probe_point(board, self.ground, (red["x"], red["y"]), skip=self.facts["supply"]["part"])
@@ -323,7 +337,7 @@ class BoardModel:
                 cathode, anode = self.nets_of(target)
                 around = 0.001 * ohms.between(anode, cathode)  # the meter pushes 1 mA
                 lit = OL if fault and fault.part == target and fault.mode == "open" else (
-                    self.facts["leds"][target] * tol(target))  # fmt: skip
+                    self.one_way[target] * tol(target))  # fmt: skip
                 volts = min(around, lit)
                 return volts if volts < 3.3 else OL
             case "visual":
@@ -331,6 +345,9 @@ class BoardModel:
             case "heat":
                 warm = [r for r in self._heaters(target) if now.watts.get(r, 0) > WARM_WATTS]
                 shorted = [r for r in warm if fault and fault.part == r]
+                if target in self.facts.get("inject", []) and fault and fault.mode == "short":
+                    fed = self.node(target)
+                    shorted = [r for r in self._heaters(target) if r == fault.part and fed in self._joined(r)]
                 return shorted[0] if shorted else "none"
             case "lift":
                 net = self._shorts_from(target)

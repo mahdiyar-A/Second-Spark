@@ -5,9 +5,9 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable
 
-from backend.engine import safety
+from backend.engine import repair, safety, sandbox
 from backend.engine.hypotheses import Predictions
-from backend.engine.model import BoardModel, Test, Value, show
+from backend.engine.model import OL, BoardModel, Test, Value, show
 from backend.engine.planner import Plan, decide, forecasts, plan, say
 from backend.engine.update import Case, best_mode, by_part, evidence_bits, posterior
 
@@ -170,7 +170,7 @@ def case_view(pred: Predictions, case: Case, row: dict, warnings: Iterable[str] 
     result = decide(pred, case, plans)
     worth = [x for x in plans if x.gain >= 0.01 or x.confirms] or plans
     return {
-        "id": row["id"], "number": f"SS-{row['number']:04d}", "board": model.id, "mode": row["mode"],
+        "id": row["id"], "number": f"SS-{body.get('as', row['number']):04d}", "board": model.id, "mode": row["mode"],
         "simulated": row["mode"] == "practice", "opened_at": row["opened_at"], "closed_at": row["closed_at"],
         "complaint": body["complaint"],
         "symptoms": [{"id": s, "label": model.symptoms[s]["label"]} for s in body["symptoms"]],
@@ -183,7 +183,62 @@ def case_view(pred: Predictions, case: Case, row: dict, warnings: Iterable[str] 
             "p": _r(result.p, 4), "reason": result.reason, "remaining": list(result.remaining),
         },
         "safety": {"confirmed": body["safe"], "warnings": list(warnings) or safety.warnings(body.get("text", ""))},
-        "outcome": body.get("outcome"),
+        "outcome": body.get("outcome"), "fix": fix_view(pred, body), "planted": bool(body.get("planted")),
+    }  # fmt: skip
+
+
+def fix_view(pred: Predictions, body: dict) -> dict | None:
+    """The swap that was made, and each reading before and after it."""
+    fix = body.get("fix")
+    if not fix:
+        return None
+    tests, before = pred.model.tests, {c["test_id"]: c["value"] for c in body["clues"]}
+    after = {t: OL if v is None else v for t, v in fix["after"].items()}
+    rows = []
+    for test_id in fix["wanted"]:
+        done = test_id in after
+        if test_id == repair.COMPLAINT:
+            works = after[test_id] == "yes" if done else None
+            rows.append({"test_id": test_id, "label": "Does it work now?",
+                         "how": f"The complaint was: {body['complaint']}", "before": "No",
+                         "after": None if works is None else "Yes" if works else "No",
+                         "healthy": "Yes", "ok": works, "unit": "", "input": "choice",
+                         "choices": [{"value": "yes", "label": "Yes"}, {"value": "no", "label": "No"}],
+                         "powered": True, "points": [], "type": "visual"})  # fmt: skip
+            continue
+        test, was = tests[test_id], before.get(test_id)
+        rows.append({
+            "test_id": test_id, "label": test.label, "how": test.how, "unit": test.unit,
+            "before": say(test, OL if was is None else was), "after": say(test, after[test_id]) if done else None,
+            "healthy": healthy_text(test), "ok": test.is_healthy(after[test_id]) if done else None,
+            "input": "choice" if test.choices else "number",
+            "choices": [{"value": v, "label": text} for v, text in test.choices],
+            "powered": test.powered, "points": pred.model.points(test), "type": test.type,
+        })  # fmt: skip
+    return {"part": fix["part"], "card": repair.card(pred.model, fix["part"], fix.get("mode", "")), "rows": rows,
+            "result": repair.result(tests, fix["wanted"], after)}  # fmt: skip
+
+
+def broken_view(pred: Predictions, part: str, mode: str, found: dict) -> dict:
+    """A healthy board and the same board with one fault, side by side."""
+    model, readings = pred.model, []
+    for test in model.tests.values():
+        if test.type == "lift":
+            continue
+        a, b = found["healthy"][test.id], found["broken"][test.id]
+        readings.append({
+            "test_id": test.id, "type": test.type, "label": test.label, "healthy": healthy_text(test),
+            "before": say(test, a), "after": say(test, b), "ok": test.is_healthy(b), "changed": sandbox.changed(a, b),
+            "points": model.points(test),
+        })  # fmt: skip
+    readings.sort(key=lambda r: (r["ok"], not r["changed"]))
+    return {
+        "part": part, "mode": mode, "label": model.fault_label(part, mode),
+        "symptoms": [{"id": s, "label": spec["label"], "on": s in found["seen"]} for s, spec in model.symptoms.items()],
+        "readings": readings,
+        "nets": [{"net": n, "label": model.net_label(n), "before": a, "after": b} for n, a, b in found["nets"]],
+        "amps": {"before": found["amps"][0], "after": found["amps"][1]}, "lights": found["lights"],
+        "lesson": lesson(model, part, mode),
     }  # fmt: skip
 
 

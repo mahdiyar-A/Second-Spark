@@ -10,10 +10,11 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
 
+from backend.board.parse import BoardError
 from backend.engine import safety
 from backend.engine.bench import Bench, Truth, draw_truth
 from backend.engine.hypotheses import Predictions
@@ -21,19 +22,44 @@ from backend.engine.model import OL, Test, Value, board_ids, load_model
 from backend.engine.planner import run_alone, say
 from backend.engine.update import Case, Clue
 from backend.store.db import CaseStore, now
+from backend.store.own import PREFIX, OwnBoards
 from backend.store.sealed import SealedStore
 
 from . import coaching, views
+from .partner import partner
+from .workshop import workshop
 
 WEB = Path(__file__).resolve().parents[2] / "web" / "dist"
 Short = Annotated[str, StringConstraints(strip_whitespace=True, max_length=600)]
 
 app = FastAPI(title="Second Spark", docs_url=None, redoc_url=None)
-api = APIRouter(prefix="/api")
+own_boards = OwnBoards()
+
+
+async def meet_board(request: Request) -> None:
+    """A request about the person's own board can carry that board, in case this server has not met it yet."""
+    if request.headers.get("x-own-board"):
+        try:
+            own_boards.learn((await request.json())["own_board"])
+        except BoardError as err:
+            raise HTTPException(422, str(err)) from err
+        except (ValueError, KeyError, TypeError):
+            raise HTTPException(422, "This board pack is damaged. Read the KiCad file again.") from None
+
+
+api = APIRouter(prefix="/api", dependencies=[Depends(meet_board)])
+
+
+def predictions(board_id: str) -> Predictions:
+    if board_id.startswith(PREFIX):
+        if found := own_boards.find(board_id):
+            return found
+        raise HTTPException(428, "This server has not met your board yet. Send it along.")
+    return built_in(board_id)
 
 
 @lru_cache
-def predictions(board_id: str) -> Predictions:
+def built_in(board_id: str) -> Predictions:
     pred = Predictions(load_model(board_id))
     _ = pred.outcomes  # work it out once, up front
     return pred
@@ -49,13 +75,12 @@ def store() -> CaseStore | SealedStore:
 Store = Annotated[CaseStore | SealedStore, Depends(store)]
 
 
-@lru_cache
 def geometry(board_id: str) -> dict:
     return views.board_view(predictions(board_id).model)
 
 
 def board(board_id: str) -> Predictions:
-    if board_id not in board_ids():
+    if not board_id.startswith(PREFIX) and board_id not in board_ids():
         raise HTTPException(404, "There is no board with that name.")
     return predictions(board_id)
 
@@ -98,7 +123,7 @@ class Decision(BaseModel):
 
 def fetch(db: CaseStore, case_id: str, open_only: bool = False) -> dict:
     row = db.get(case_id)
-    if row is None:
+    if row is None or row["mode"] == "plant":
         raise HTTPException(404, "This case does not exist, or it was left open too long and removed.")
     if open_only and row["closed_at"]:
         raise HTTPException(409, "This case is closed. Start a new one to keep testing.")
@@ -116,8 +141,10 @@ def render(row: dict, moment: str = "next") -> dict:
     return {**view, "coach": coaching.quick(view, "lesson" if view["outcome"] else moment, geometry(body["board"]))}
 
 
-def bench_of(body: dict) -> Bench:
+def bench_of(body: dict, mended: bool = False) -> Bench:
     truth = {**body["truth"], "symptoms": tuple(body["truth"]["symptoms"])}
+    if mended:  # the same board, with the same tolerances, but nothing wrong with it
+        truth |= {"listed": False, "symptoms": ()}
     return Bench(predictions(body["board"]).model, Truth(**truth))
 
 
@@ -283,6 +310,10 @@ def close(case_id: str, decision: Decision, db: Store) -> dict:
         body = row["body"]
         view = render(row)
         found = view["verdict"]
+        mended = view["fix"] if view["fix"] and view["fix"]["result"] in ("works", "mixed") else None
+        if decision.accept and mended:  # a swap that worked is better proof than any reading
+            modes = next((q["modes"] for q in view["suspects"] if q["part"] == mended["part"]), [])
+            found = {"state": "solved", "part": mended["part"], "mode": modes[0]["mode"] if modes else None}
         if decision.accept and found["state"] != "solved":
             raise HTTPException(409, "There is no verdict to confirm yet. Take another reading first.")
         pred = predictions(body["board"])
@@ -304,6 +335,16 @@ def close(case_id: str, decision: Decision, db: Store) -> dict:
         row["closed_at"] = now()
         db.save(row)
     return render(row)
+
+
+@api.post("/cases/{case_id}/copy", status_code=201)
+def copy_case(case_id: str, db: Store) -> dict:
+    """A second copy of a case as it is now, so another idea can be tried without losing this one."""
+    return render(db.copy(fetch(db, case_id)))
+
+
+api.include_router(partner)
+api.include_router(workshop)
 
 
 @api.get("/{path:path}", include_in_schema=False)

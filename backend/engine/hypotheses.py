@@ -148,12 +148,13 @@ def density(
 ) -> np.ndarray:
     """How likely this reading is for each predicted one. Never zero, so no single reading is final."""
     if test.type == "heat":
-        # Missing a warm part is much more common than seeing one that is not there.
+        # Missing a warm part is much more common than seeing one that is not there. On a crowded rail a neighbour
+        # is easily mistaken for it, so heat alone never reaches a verdict: the part still has to be lifted.
         others = max(len(test.choices) - 2, 1)
-        warm = 0.84 if reading != "none" else 0.08
+        warm = 0.80 if reading != "none" else 0.08
         return np.array([
             (0.90 if reading == "none" else 0.10 / (others + 1)) if p == "none"
-            else warm if reading in (p, "none") else 0.08 / others
+            else warm if reading in (p, "none") else 0.12 / others
             for p in predicted
         ])  # fmt: skip
     if test.choices:

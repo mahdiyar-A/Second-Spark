@@ -1,0 +1,141 @@
+# Circuit facts from the netlist and datasheets. Healthy limits are solved from this circuit, then widened.
+name: Nano-style board
+blurb: A tiny board for breadboards. USB power passes a fuse and a diode, and the USB chip makes 3.3 V as a side job.
+difficulty: 2
+minutes: 4
+mask: blue
+source: {url: 'https://github.com/Hanqaqa/Easyduino', commit: 53b14b66d64f25c55f88971c1c1b51656126bd30, author: Hanqaqa,
+  licence: CERN-OHL-P-2.0, built: 'The designer says these boards were made, tested and checked.'}
+
+ground: [GND]
+power: [/Vbus, /Vbus_f, +5V, +3.3V]
+net_labels:
+  GND: ground
+  /PC6: reset line
+  +3.3V: 3.3 V from the USB chip
+  +5V: 5 V rail
+  /Vbus_f: 5 V after the fuse
+  /ONLED: power light line
+  /Vbus: 5 V from USB
+  /CC1: CC1 signal
+  /CC2: CC2 signal
+  Net-(R5-Pad2): SW1 button line
+  /XTAL1: crystal line 1
+  /XTAL2: crystal line 2
+
+supply: {part: J1, net: /Vbus, volts: 5.0, limit: 1.5, pad: A4, cc: /CC1, cc_flipped: /CC2}
+regulators: {}
+resistors: {R1: 5100, R2: 5100, R3: 5100, R4: 5100, R5: 330, R6: 2000, R7: 2000}
+ferrites: {F1: 0.2}
+leds: {D3: 2.8}
+diodes: {D2: 0.3}
+loads:
+- {part: U3, net: /Vbus_f, running: 250.0, unpowered: 25000}
+- {part: U1, net: +5V, running: 510.9, unpowered: 25000}
+pulls:
+- {part: U1, from: +5V, to: /PC6, ohms: 45000}
+switches:
+  SW1: {pin: Net-(R5-Pad2), stuck_on: GND}
+headers:
+  A1: ['27', '17']
+  J2: ['2']
+
+jobs:
+  A1: The two rows of pins that plug into a breadboard.
+  C1: Smooths the 5 V from USB beside the USB chip.
+  C10: Helps the crystal start, on the input side.
+  C11: Smooths the outside supply going into the regulator.
+  C12: Keeps the regulator's 5 V output steady.
+  C2: Removes fast noise from the USB chip's supply.
+  C3: Keeps the 3.3 V from the USB chip steady.
+  C4: Passes a short pulse that restarts the chip before an upload.
+  C5: Keeps the main chip's 5 V supply clean.
+  C6: Keeps the main chip's 5 V supply clean.
+  C7: Keeps the main chip's analog supply clean.
+  C8: Steadies the reference voltage used for analog readings.
+  C9: Helps the crystal start, on the output side.
+  D1: The light your program can blink, on pin 13.
+  D2: Lets USB power the board, but stops current flowing back into USB.
+  D3: The blue power light. It shines when 5 V is present.
+  F1: A fuse that cuts USB power on overload, then resets itself.
+  J1: The USB-C socket. Power and uploads come in here.
+  J2: The programming header, for loading code without USB.
+  R1: Tells a USB-C charger to send 5 V.
+  R2: Does the same job as R1 when the plug is flipped.
+  R3: With R4, holds the reset line high so the chip runs.
+  R4: With R3, holds the reset line high so the chip runs.
+  R5: Softens the current surge when you press the reset button.
+  R6: Limits the current through the pin 13 light.
+  R7: Limits the current through the power light.
+  SW1: The reset button. Press it to restart your program.
+  U1: The main chip. It runs your program.
+  U2: Turns an outside supply on the VIN pin into 5 V.
+  U3: The USB chip. It links the computer and also makes 3.3 V.
+  Y1: The crystal. It gives the main chip its steady beat.
+
+symptoms:
+  dark:
+    label: The power light is off
+    when: {led_off: D3}
+    complaint: The blue light is dead. It was fine when I pushed it into the breadboard.
+    look: Plug the board in. Is the power light D3 off?
+  no_run:
+    label: The program does not run
+    when:
+      any:
+      - below: [/Vbus_f, 4.39]
+      - above: [/Vbus_f, 5.74]
+      - below: [+5V, 4.13]
+      - above: [+5V, 5.39]
+      - below: [/PC6, 2.81]
+      - {shorted: /XTAL1}
+      - {shorted: /XTAL2}
+    complaint: It ran my plant waterer for months. Now it just sits there.
+    look: Plug the board in. Does the program fail to run?
+  no_header:
+    label: What I connect to it gets no power
+    when:
+      any:
+      - below: [A1.27, 4.13]
+      - below: [A1.17, 2.9]
+      - below: [J2.2, 4.13]
+    complaint: The sensor I wired to the power pin stopped waking up.
+  one_way:
+    label: It only works with the USB plug one way up
+    when: {flip_differs: /Vbus}
+    complaint: I have to flip the USB plug to make it work. Is that normal?
+    look: Turn the USB-C plug over. Does the board behave differently?
+  hot:
+    label: Something gets hot, or the supply cuts out
+    when: {amps_above: 0.3}
+    complaint: My phone charger keeps cutting out when this is plugged in.
+    look: Does the supply cut out, or does anything smell or feel warm from a few centimetres away?
+
+expected:
+  V:/Vbus: {low: 4.75, high: 5.25, why: Worked out from the circuit}
+  R:/Vbus: {low: 1500, high: null, why: Only the chips load this line with the power off}
+  V:/Vbus_f: {low: 4.74, high: 5.24, why: Worked out from the circuit}
+  R:/Vbus_f: {low: 1500, high: null, why: Only the chips load this line with the power off}
+  V:+5V: {low: 4.46, high: 4.92, why: Worked out from the circuit}
+  R:+5V: {low: 1500, high: null, why: Only the chips load this line with the power off}
+  V:+3.3V: {low: 3.13, high: 3.46, why: Worked out from the circuit}
+  R:+3.3V: {low: 1500, high: null, why: Only the chips load this line with the power off}
+  V:/Vbus@flip: {low: 4.75, high: 5.25, why: A healthy USB-C socket works either way up}
+  V:A1.27: {low: 4.46, high: 4.92, why: Joined straight to its rail}
+  V:A1.17: {low: 3.13, high: 3.46, why: Joined straight to its rail}
+  V:J2.2: {low: 4.46, high: 4.92, why: Joined straight to its rail}
+  R:R1: {low: 4793.4, high: 5406.6, why: The part is marked 5.10 kΩ}
+  R:R2: {low: 4793.4, high: 5406.6, why: The part is marked 5.10 kΩ}
+  R:R3: {low: 4793.3, high: 5406.5, why: The part is marked 5.10 kΩ}
+  R:R4: {low: 4793.4, high: 5406.5, why: The part is marked 5.10 kΩ}
+  R:R5: {low: 309.6, high: 350.4, why: The part is marked 330 Ω}
+  R:R7: {low: 1879.4, high: 2120.6, why: The part is marked 2.00 kΩ}
+  R:F1: {low: 0, high: 3, why: This part is almost a plain wire to a meter}
+  D:D3: {low: 1.68, high: 4.48, why: A working diode shows its own voltage drop}
+  D:D2: {low: 0.18, high: 0.48, why: A working diode shows its own voltage drop}
+  C:J1: {low: 0, high: 2, why: The input contact should join straight to its line}
+  R:Net-(R5-Pad2): {low: 3000, high: null, why: Nothing joins this line to ground until SW1 is pressed}
+  R:/XTAL1: {low: 30000, high: null, why: 'Only a tiny capacitor, the crystal and the chip are on this line'}
+  R:/XTAL2: {low: 30000, high: null, why: 'Only a tiny capacitor, the crystal and the chip are on this line'}
+inner:
+  U3: {in: /Vbus_f, out: +3.3V, volts: 3.3, dropout: 0.3, limit: 0.1, off_in: 50000, off_out: 30000}

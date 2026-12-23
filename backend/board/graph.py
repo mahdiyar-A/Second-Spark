@@ -8,16 +8,31 @@ from .parse import Board, Pad
 
 _KINDS = (
     ("crystal", re.compile(r"^(Y|X)\d|crystal|xtal", re.I)),
-    ("ferrite", re.compile(r"^FB\d", re.I)),
-    ("led", re.compile(r"\bLED_", re.I)),
+    ("ferrite", re.compile(r"^FB\d|^L_\d|^L\d+$", re.I)),
+    ("fuse", re.compile(r"^Fuse|polyfuse|^F\d+$", re.I)),
+    ("led", re.compile(r"\bLED(_|\b)", re.I)),
     ("switch", re.compile(r"^SW_|^SW\d", re.I)),
-    ("connector", re.compile(r"^(USB|PinHeader|PinSocket|Conn|JST)", re.I)),
-    ("regulator", re.compile(r"AMS1117|AP2112|LM7805|LDO|AP7", re.I)),
+    ("connector", re.compile(r"^(USB|PinHeader|PinSocket|Conn|JST|Arduino_|TerminalBlock|Barrel)", re.I)),
+    ("regulator", re.compile(r"AMS1117|LM1117|LD1117|NCP1117|TLV1117|AP2112|LM780|L780|LDO|AP7|XC6206|MCP170|"
+                             r"ME6211|MIC52|RT9\d{3}|SPX3819|LP2985|TLV7|HT73|ADP3338", re.I)),
     ("resistor", re.compile(r"^R_\d", re.I)),
-    ("capacitor", re.compile(r"^CP?_\d", re.I)),
-)
+    ("capacitor", re.compile(r"^CP?_", re.I)),
+)  # fmt: skip
 # Easy places to rest a probe, best first.
-_EASY = ("capacitor", "resistor", "led", "ferrite", "switch", "connector", "regulator", "crystal", "chip", "other")
+_EASY = (
+    "capacitor",
+    "resistor",
+    "led",
+    "diode",
+    "fuse",
+    "ferrite",
+    "switch",
+    "connector",
+    "regulator",
+    "crystal",
+    "chip",
+    "other",
+)
 
 
 def kind_of(board: Board, ref: str) -> str:
@@ -25,7 +40,18 @@ def kind_of(board: Board, ref: str) -> str:
     for kind, pattern in _KINDS:
         if any(pattern.search(text) for text in (part.footprint, part.value, ref)):
             return kind
+    if len({p.number for p in part.pads}) == 2 and re.match(r"D_|D\d+$", part.footprint + part.ref):
+        return "diode"
     return "chip" if len(part.pads) > 4 else "other"
+
+
+def ends_of(board: Board, ref: str) -> tuple[str, str]:
+    """The two pads of a simple part, first and second. For diodes and LEDs the first is the cathode."""
+    numbers = list(dict.fromkeys(p.number for p in board.parts[ref].pads if p.number))
+    for pair in (("1", "2"), ("K", "A"), ("C", "A")):
+        if set(pair) <= set(numbers):
+            return pair
+    return (numbers[0], numbers[1]) if len(numbers) > 1 else (numbers[0], numbers[0])
 
 
 def role_of(net: str, ground: list[str], power: list[str]) -> str:

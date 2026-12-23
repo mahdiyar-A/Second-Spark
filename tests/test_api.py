@@ -51,7 +51,7 @@ def play(client, case):
 
 def test_boards_and_geometry(client):
     boards = client.get("/api/boards").json()
-    assert [b["difficulty"] for b in boards] == [1, 2, 3]
+    assert [b["difficulty"] for b in boards] == [1, 2, 2, 2, 2, 3, 3]
     for b in boards:
         view = client.get(f"/api/boards/{b['id']}").json()
         assert len(view["parts"]) == b["parts"] and view["tracks"] and view["source"]["licence"]

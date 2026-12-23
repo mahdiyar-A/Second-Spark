@@ -63,11 +63,20 @@ class CaseStore:
                 (case["closed_at"], json.dumps(case["body"]), case["id"]),
             )
 
+    def copy(self, case: dict) -> dict:
+        """An independent copy that keeps its case number, for trying something else from the same point."""
+        body = {**case["body"], "as": case["body"].get("as", case["number"])}
+        made = self.create(case["mode"], body)
+        made |= {"closed_at": case["closed_at"]}
+        self.save(made)
+        return made
+
     def shelf(self, limit: int = 30) -> list[dict]:
         """Closed practice cases. Real repairs are private to whoever holds their link."""
         with self.lock:
             rows = self._db.execute(
                 "SELECT * FROM cases WHERE closed_at IS NOT NULL AND mode = 'practice' "
+                "AND json_extract(body, '$.as') IS NULL AND json_extract(body, '$.board') NOT LIKE 'own-%' "
                 "ORDER BY closed_at DESC, number DESC LIMIT ?",
                 (limit,),
             ).fetchall()

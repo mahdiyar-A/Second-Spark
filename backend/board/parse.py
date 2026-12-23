@@ -107,7 +107,7 @@ def _net(node: list, names: dict[str, str]) -> str | None:
 
 
 def _side(layer: str) -> str:
-    return "back" if layer.startswith("B.") else "front"
+    return "back" if layer.startswith("B.") else "inner" if layer.startswith("In") else "front"
 
 
 def _pad_side(node: list) -> str:
@@ -139,24 +139,35 @@ def _arc_points(start: list[float], mid: list[float], end: list[float]) -> list[
 
 
 def _outline(root: list) -> Iterator[list[tuple[float, float]]]:
-    for shape in root:
+    yield from _edges(root, "gr_")
+    for tag in ("footprint", "module"):  # some boards take their edge from a ready-made footprint
+        for node in children(root, tag):
+            x, y, angle = _numbers(child(node, "at"), 3)
+            for line in _edges(node, "fp_"):
+                yield [_place(x, y, angle, px, py) for px, py in line]
+
+
+def _edges(owner: list, prefix: str) -> Iterator[list[tuple[float, float]]]:
+    for shape in owner:
         if not isinstance(shape, list) or not shape or value(shape, "layer") != "Edge.Cuts":
             continue
         start, end = _numbers(child(shape, "start"), 2), _numbers(child(shape, "end"), 2)
-        match shape[0]:
-            case "gr_line":
+        if not isinstance(shape[0], str) or not shape[0].startswith(prefix):
+            continue
+        match shape[0].removeprefix(prefix):
+            case "line":
                 yield [tuple(start), tuple(end)]
-            case "gr_rect":
+            case "rect":
                 (x1, y1), (x2, y2) = start, end
                 yield [(x1, y1), (x2, y1), (x2, y2), (x1, y2), (x1, y1)]
-            case "gr_arc":
+            case "arc":
                 yield _arc_points(start, _numbers(child(shape, "mid"), 2), end)
-            case "gr_circle":
+            case "circle":
                 cx, cy = _numbers(child(shape, "center"), 2)
                 r = math.hypot(end[0] - cx, end[1] - cy)
                 steps = [2 * math.pi * i / 64 for i in range(65)]
                 yield [(cx + r * math.cos(t), cy + r * math.sin(t)) for t in steps]
-            case "gr_poly":
+            case "poly":
                 points = [tuple(_numbers(p, 2)) for p in children(child(shape, "pts") or [], "xy")]
                 if points:
                     yield points + points[:1]
@@ -179,6 +190,8 @@ def _place(fx: float, fy: float, angle: float, x: float, y: float) -> tuple[floa
 
 
 def _part(node: list, names: dict[str, str]) -> Part | None:
+    if "dnp" in (child(node, "attr") or []):
+        return None  # "do not populate": the pads are there but the part is not
     ref = _text(node, "Reference")
     fx, fy, angle = _numbers(child(node, "at"), 3)
     pads = []

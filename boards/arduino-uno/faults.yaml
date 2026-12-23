@@ -1,0 +1,37 @@
+# Fault modes to suspect, with a starting weight. Generated from the circuit, then trimmed by hand.
+faults:
+  J1: {open: 1.5}
+  U4: {dead: 1.4, short: 0.6, through: 0.4, wrong: 0.3}
+  F1: {open: 1.0}
+  D3: {open: 0.8}
+  U1: {short: 0.8}
+  U2: {short: 0.8}
+  C1: {short: 0.6}
+  C11: {short: 0.6}
+  C12: {short: 0.6}
+  C3: {short: 0.6}
+  C4: {short: 0.6}
+  C5: {short: 0.6}
+  L1: {open: 0.6}
+  A1: {open_2: 0.5, open_4: 0.5, open_5: 0.5}
+  J3: {open_2: 0.5}
+  R7: {open: 0.5}
+  D5: {open: 0.48}
+  SW1: {stuck: 0.42}
+  C8: {short: 0.36}
+  C9: {short: 0.36}
+  R2: {open: 0.3, wrong: 0.18}
+  R3: {open: 0.3, wrong: 0.18}
+checks: [Shorted capacitors and chips, A dead or wrong regulator, 'Broken fuses, diodes and lights', Broken or wrong resistors,
+  'Broken joints on the pins, and stuck buttons']
+outside: [Faults that come and go, Problems in the program itself, A crystal that does not start, Capacitors that have lost
+    their capacity, A chip that is broken inside but still takes power normally]
+unlisted:
+- part: U2
+  mode: lost
+  label: The program inside the board was wiped
+  symptoms: [no_run]
+- part: Y1
+  mode: silent
+  label: The crystal Y1 does not start
+  symptoms: [no_run]

@@ -1,0 +1,43 @@
+# Fault modes to suspect, with a starting weight. Generated from the circuit, then trimmed by hand.
+faults:
+  J1: {open: 1.5}
+  U1: {dead: 1.4, short: 0.6, through: 0.4, wrong: 0.3}
+  D1: {open: 0.8}
+  U2: {short: 0.8}
+  U3: {short: 0.8}
+  C1: {short: 0.6}
+  C10: {short: 0.6}
+  C11: {short: 0.6}
+  C12: {short: 0.6}
+  C13: {short: 0.6}
+  C14: {short: 0.6}
+  C15: {short: 0.6}
+  C2: {short: 0.6}
+  C3: {short: 0.6}
+  C4: {short: 0.6}
+  C5: {short: 0.6}
+  C6: {short: 0.6}
+  C7: {short: 0.6}
+  C8: {short: 0.6}
+  C9: {short: 0.6}
+  J4: {open_1: 0.5, open_2: 0.5, open_4: 0.5}
+  R12: {open: 0.5}
+  D2: {open: 0.48}
+  SW1: {stuck: 0.42}
+  SW2: {stuck: 0.42}
+  C16: {short: 0.36}
+  R1: {open: 0.3, wrong: 0.18}
+  R2: {open: 0.3, wrong: 0.18}
+checks: [Shorted capacitors and chips, A dead or wrong regulator, 'Broken fuses, diodes and lights', Broken or wrong resistors,
+  'Broken joints on the pins, and stuck buttons']
+outside: [Faults that come and go, Problems in the program itself, A crystal that does not start, Capacitors that have lost
+    their capacity, A chip that is broken inside but still takes power normally]
+unlisted:
+- part: U3
+  mode: lost
+  label: The flash memory lost the program
+  symptoms: [no_run]
+- part: Y1
+  mode: silent
+  label: The crystal Y1 does not start
+  symptoms: [no_run]

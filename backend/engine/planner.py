@@ -10,6 +10,7 @@ from .hypotheses import Predictions
 from .model import Test, Value, show
 from .update import (
     MIN_MEASUREMENTS,
+    SOLVED_AT,
     SUPPORT_BITS,
     Case,
     Clue,
@@ -24,6 +25,7 @@ from .update import (
 WORTH_BITS = 0.03  # below this a test would hardly change anything
 MAX_CLUES = 14
 LEADING_AT = 0.80
+SETTLES_AT = 0.15  # a check of the leading suspect is worth doing at this chance of settling it
 
 
 @dataclass(frozen=True)
@@ -46,8 +48,11 @@ def expected_gain(pred: Predictions, p: np.ndarray, test_id: str) -> float:
     return max(float((p[pred.owner] * pred.share * bits).sum()), 0.0)
 
 
-def confirming_bits(pred: Predictions, p: np.ndarray, test_id: str, part: str) -> float:
-    """How strongly this test is expected to count against `part`, if `part` really is at fault."""
+def confirming_bits(pred: Predictions, p: np.ndarray, test_id: str, part: str) -> tuple[float, float]:
+    """If `part` really is at fault: how strongly this test should count against it, and the chance it settles it.
+
+    A reading that clears one pin of a connector counts as nothing, because the next pin may be the broken one.
+    """
     like, which = pred.outcomes[test_id]
     mine = np.append(pred.part_of == pred.parts.index(part), False)
     inside = (like[:, mine] * p[mine]).sum(axis=1) / max(p[mine].sum(), 1e-300)
@@ -55,25 +60,28 @@ def confirming_bits(pred: Predictions, p: np.ndarray, test_id: str, part: str) -
     rows = mine[pred.owner]
     weight = p[pred.owner][rows] * pred.share[rows]
     bits = np.log2(np.maximum(inside, 1e-300) / np.maximum(outside, 1e-300))[which[rows]]
-    return float((weight * bits).sum() / max(weight.sum(), 1e-300))
+    total = max(weight.sum(), 1e-300)
+    settles = weight[bits >= SUPPORT_BITS].sum() / total
+    return float((weight * np.maximum(bits, 0)).sum() / total), float(settles)
 
 
 def plan(pred: Predictions, case: Case) -> list[Plan]:
     """Every test not yet done, best first. Once one suspect leads clearly, check that suspect directly."""
     p = posterior(pred, case)
     parts = by_part(pred, p)
-    parts.pop(None)
+    unknown = parts.pop(None)
     top = max(parts, key=parts.get)
+    leads = parts[top] >= 0.5 and parts[top] >= LEADING_AT * (1 - unknown)  # ahead of every other listed part
     done = {c.test_id for c in case.clues} | {f"S:{s}" for s in case.symptoms}
     plans = [Plan(t, expected_gain(pred, p, t.id)) for t in pred.model.tests.values() if t.id not in done]
     plans.sort(key=lambda x: (-x.gain / x.test.cost, x.test.id))
-    if parts[top] < LEADING_AT or has_support(pred, case, top):
+    if not leads or (parts[top] >= SOLVED_AT and has_support(pred, case, top)):
         return plans
     direct = []
     for x in plans:
         if pred.model.touches(x.test, top, top):
-            bits = confirming_bits(pred, p, x.test.id, top)
-            if bits >= SUPPORT_BITS:
+            bits, settles = confirming_bits(pred, p, x.test.id, top)
+            if bits >= SUPPORT_BITS or settles >= SETTLES_AT:
                 direct.append((-bits / x.test.cost, x.test.id, Plan(x.test, x.gain, top)))
     checks = [plan for *_, plan in sorted(direct, key=lambda d: d[:2])]
     chosen = {x.test.id for x in checks}

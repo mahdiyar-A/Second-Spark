@@ -1,0 +1,142 @@
+# Circuit facts from the netlist and datasheets. Healthy limits are solved from this circuit, then widened.
+name: ESP32 board
+blurb: A WiFi board. Its power light runs from 5 V, so it can shine while the 3.3 V side is dead.
+difficulty: 2
+minutes: 4
+mask: black
+source: {url: 'https://github.com/Hanqaqa/Easyduino', commit: 53b14b66d64f25c55f88971c1c1b51656126bd30, author: Hanqaqa,
+  licence: CERN-OHL-P-2.0, built: 'The designer says these boards were made, tested and checked.'}
+
+ground: [GND]
+power: [VBUS, +3.3V, Net-(U1-VDD)]
+net_labels:
+  GND: ground
+  VBUS: 5 V from USB
+  /GPIO0: BOOT line
+  Net-(U1-VDD): USB chip supply
+  /EN: EN line, which keeps the module on
+  +3.3V: 3.3 V rail
+  Net-(D2-A): power light line
+  /CC1: CC1 signal
+  /CC2: CC2 signal
+  /~{RST}: USB chip reset line
+
+supply: {part: J1, net: VBUS, volts: 5.0, limit: 1.5, pad: A4, cc: /CC1, cc_flipped: /CC2}
+regulators:
+  U3: {in: VBUS, out: +3.3V, volts: 3.3, dropout: 1.1, limit: 0.9, off_in: 50000, off_out: 30000}
+resistors: {R1: 10000, R2: 5100, R3: 5100, R4: 10000, R5: 10000, R6: 2000, R7: 10000, R8: 5100}
+ferrites: {}
+leds: {D2: 2.8}
+diodes: {}
+loads:
+- {part: U1, net: VBUS, running: 250.0, unpowered: 25000}
+- {part: U2, net: +3.3V, running: 28.7, unpowered: 25000}
+pulls:
+- {part: U2, from: +3.3V, to: /GPIO0, ohms: 45000}
+switches:
+  SW1: {pin: /EN, stuck_on: GND}
+  SW2: {pin: /GPIO0, stuck_on: GND}
+headers:
+  U4: ['1', '19']
+
+jobs:
+  C1: Smooths the 5 V from USB beside the USB chip.
+  C10: Cleans up the BOOT button's signal when you press it.
+  C2: Removes fast noise from the USB chip's supply.
+  C3: Steadies the USB chip's own 3.3 V.
+  C4: Delays start-up briefly so the module's power is steady first.
+  C5: Stores energy for the bursts of current WiFi needs.
+  C6: Removes fast noise right beside the radio module.
+  C7: Smooths the 5 V going into the regulator.
+  C8: Keeps the regulator's 3.3 V output steady.
+  C9: Cleans up the EN button's signal when you press it.
+  D1: Protects the USB socket's lines from static shocks.
+  D2: The blue power light. It shows that USB power has arrived.
+  J1: The USB-C socket. Power and uploads come in here.
+  Q1: A tiny switch that lets the computer restart the module.
+  Q2: A tiny switch that lets the computer choose upload mode.
+  R1: Holds the EN line high so the module stays on.
+  R2: Tells a USB-C charger to send 5 V.
+  R3: Does the same job as R2 when the plug is flipped.
+  R4: Passes the computer's signal gently to switch Q1.
+  R5: Passes the computer's signal gently to switch Q2.
+  R6: Limits the current through the power light.
+  R7: Keeps the USB chip's suspend signal quiet during start-up.
+  R8: Holds the USB chip's reset line high so it runs.
+  SW1: The EN button. Press it to restart the module.
+  SW2: The BOOT button. Hold it while restarting to load new code.
+  U1: The USB chip. It lets the computer talk to the module.
+  U2: The ESP32 module. It runs your program and handles WiFi and Bluetooth.
+  U3: The voltage regulator. It turns 5 V into 3.3 V.
+  U4: The two rows of pins that plug into a breadboard.
+
+symptoms:
+  dark:
+    label: The power light is off
+    when: {led_off: D2}
+    complaint: The blue light never comes on, whatever cable I try.
+    look: Plug the board in. Is the power light D2 off?
+  no_run:
+    label: The program does not run
+    when:
+      any:
+      - below: [+3.3V, 2.9]
+      - above: [+3.3V, 3.79]
+      - below: [VBUS, 4.39]
+      - above: [VBUS, 5.73]
+      - below: [/EN, 1.97]
+      - below: [/GPIO0, 1.97]
+    complaint: My weather station never joins the WiFi any more.
+    look: Plug the board in. Does the program fail to run?
+  no_header:
+    label: What I connect to it gets no power
+    when:
+      any:
+      - below: [U4.1, 2.9]
+      - below: [U4.19, 4.39]
+    complaint: The little screen I wired to it stays black.
+  one_way:
+    label: It only works with the USB plug one way up
+    when: {flip_differs: VBUS}
+    complaint: It only starts if the USB plug is this way up.
+    look: Turn the USB-C plug over. Does the board behave differently?
+  hot:
+    label: Something gets hot, or the supply cuts out
+    when: {amps_above: 0.3}
+    complaint: The metal bit gets hot and my laptop complains about the USB port.
+    look: Does the supply cut out, or does anything smell or feel warm from a few centimetres away?
+  no_usb:
+    label: The computer does not see it over USB
+    when:
+      any:
+      - below: [VBUS, 4.2]
+      - below: [Net-(U1-VDD), 2.8]
+      - below: ['/~{RST}', 2.5]
+    look: Plug it into a computer. Does the computer fail to notice it?
+    complaint: My computer does not notice it at all.
+
+expected:
+  V:VBUS: {low: 4.74, high: 5.23, why: Worked out from the circuit}
+  R:VBUS: {low: 1500, high: null, why: Only the chips load this line with the power off}
+  V:+3.3V: {low: 3.13, high: 3.46, why: Worked out from the circuit}
+  R:+3.3V: {low: 1500, high: null, why: Only the chips load this line with the power off}
+  V:Net-(U1-VDD): {low: 3.13, high: 3.46, why: Worked out from the circuit}
+  R:Net-(U1-VDD): {low: 1500, high: null, why: Only the chips load this line with the power off}
+  V:VBUS@flip: {low: 4.74, high: 5.23, why: A healthy USB-C socket works either way up}
+  V:U4.1: {low: 3.13, high: 3.46, why: Joined straight to its rail}
+  V:U4.19: {low: 4.74, high: 5.23, why: Joined straight to its rail}
+  V:/EN: {low: 2.96, high: 3.49, why: A resistor holds it high}
+  R:/EN: {low: 7091, high: null, why: Nothing should pull this line down}
+  V:/~{RST}: {low: 4.48, high: 5.28, why: A resistor holds it high}
+  R:/~{RST}: {low: 5280, high: null, why: Nothing should pull this line down}
+  R:R1: {low: 9399.3, high: 10600.5, why: The part is marked 10.0 kΩ}
+  R:R2: {low: 4793.4, high: 5406.6, why: The part is marked 5.10 kΩ}
+  R:R3: {low: 4793.4, high: 5406.6, why: The part is marked 5.10 kΩ}
+  R:R6: {low: 1879.4, high: 2120.6, why: The part is marked 2.00 kΩ}
+  R:R8: {low: 4793.4, high: 5406.6, why: The part is marked 5.10 kΩ}
+  D:D2: {low: 1.68, high: 4.48, why: A working diode shows its own voltage drop}
+  C:J1: {low: 0, high: 2, why: The input contact should join straight to its line}
+  V:/GPIO0: {low: 2.95, high: 3.48, why: The chip itself holds this line high}
+  R:/GPIO0: {low: 30000, high: null, why: Nothing should pull this line down}
+inner:
+  U1: {in: VBUS, out: Net-(U1-VDD), volts: 3.3, dropout: 0.3, limit: 0.1, off_in: 50000, off_out: 30000}

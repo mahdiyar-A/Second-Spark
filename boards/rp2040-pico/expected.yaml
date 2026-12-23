@@ -1,0 +1,184 @@
+# Circuit facts from the netlist and datasheets. Healthy limits are solved from this circuit, then widened.
+name: RP2040 board, Pico style
+blurb: A fast little chip with its program kept in a separate memory. Lots of small parts, and one makes its own 1.1 V.
+difficulty: 3
+minutes: 7
+mask: green
+source: {url: 'https://github.com/Hanqaqa/Easyduino', commit: 53b14b66d64f25c55f88971c1c1b51656126bd30, author: Hanqaqa,
+  licence: CERN-OHL-P-2.0, built: 'The designer says these boards were made, tested and checked.'}
+
+ground: [GND]
+power: [VBUS, VCC, +3.3V, +1V1]
+net_labels:
+  GND: ground
+  +1V1: 1.1 V core supply
+  +3.3V: 3.3 V rail
+  VCC: 5 V after the diode
+  /Xin: crystal, input side
+  VBUS: 5 V from USB
+  /LED_3V3: power light line
+  /CC1: CC1 signal
+  /CC2: CC2 signal
+  /QSPI_SS: flash select line
+  /GPIO24: USB sense line
+  /RDIV: middle of the USB sense parts
+  /Xout: crystal, output side
+  /RUN: reset line
+  /SW1_{PULL-UP}: SW1 button line
+
+supply: {part: J1, net: VBUS, volts: 5.0, limit: 1.5, pad: A4, cc: /CC1, cc_flipped: /CC2}
+regulators:
+  U1: {in: VCC, out: +3.3V, volts: 3.3, dropout: 0.25, limit: 0.2, off_in: 50000, off_out: 30000}
+resistors: {R1: 5100, R12: 1000, R13: 1000, R14: 1000, R15: 1000, R2: 5100, R3: 5100, R4: 27, R5: 27, R6: 5100, R7: 5100,
+  R9: 1000}
+ferrites: {}
+leds: {D2: 2.7}
+diodes: {D1: 0.3}
+inject: [+3.3V, +1V1]
+loads:
+- {part: U2, net: +3.3V, running: 825.0, unpowered: 25000}
+- {part: U2, net: +1V1, running: 110.0, unpowered: 9000}
+- {part: U3, net: +3.3V, running: 550.0, unpowered: 60000}
+pulls:
+- {part: U2, from: +3.3V, to: /RUN, ohms: 60000}
+- {part: U2, from: +3.3V, to: /QSPI_SS, ohms: 60000}
+switches:
+  SW2: {pin: /RUN, stuck_on: GND}
+  SW1: {pin: '/SW1_{PULL-UP}', stuck_on: GND}
+headers:
+  J4: ['1', '2', '4']
+
+jobs:
+  C1: Keeps the main chip's 1.1 V core supply clean.
+  C10: Keeps the main chip's 3.3 V supply clean.
+  C11: Keeps the main chip's 3.3 V supply clean.
+  C12: Keeps the main chip's 3.3 V supply clean.
+  C13: Smooths the voltage going into the regulator.
+  C14: Keeps the regulator's 3.3 V output steady.
+  C15: Keeps the flash memory's supply clean.
+  C16: Helps the crystal start, on the input side.
+  C17: Helps the crystal start, on the output side.
+  C2: Keeps the main chip's 1.1 V core supply clean.
+  C3: Holds the 1.1 V core supply steady.
+  C4: Smooths the supply going into the chip's inner regulator.
+  C5: Keeps the main chip's 3.3 V supply clean.
+  C6: Keeps the main chip's 3.3 V supply clean.
+  C7: Keeps the main chip's 3.3 V supply clean.
+  C8: Keeps the main chip's 3.3 V supply clean.
+  C9: Keeps the main chip's 3.3 V supply clean.
+  D1: Lets USB power the board, but stops current flowing back into USB.
+  D2: The white power light. It shines when 3.3 V is present.
+  D3: A second light your program can control, on GPIO23.
+  D4: The light your program can blink, on GPIO25.
+  J1: The USB-C socket. Power and uploads come in here.
+  J3: The row of pins for GPIO0 to GPIO15.
+  J4: The row with the power pins and the analog inputs.
+  J5: Three holes for connecting a debugging tool.
+  J6: A small socket for connecting a debugging tool.
+  R1: Tells a USB-C charger to send 5 V.
+  R12: Limits the current through the power light.
+  R13: Limits the current through the GPIO23 light.
+  R14: Limits the current through the GPIO25 light.
+  R15: Protects the flash line when you press the boot button.
+  R2: Does the same job as R1 when the plug is flipped.
+  R3: With R6 and R7, lets the chip sense USB power safely.
+  R4: Matches one USB data line so the signal stays clean.
+  R5: Matches the other USB data line so the signal stays clean.
+  R6: With R3 and R7, lets the chip sense USB power safely.
+  R7: With R3 and R6, lets the chip sense USB power safely.
+  R9: Keeps the chip from driving the crystal too hard.
+  SW1: The boot button. Hold it while restarting to load new code.
+  SW2: The reset button. Press it to restart your program.
+  TP1: A test pad on the regulator's input.
+  TP10: A test pad on flash data line 0.
+  TP11: A test pad on flash data line 1.
+  TP12: A test pad on flash data line 2.
+  TP13: A test pad on flash data line 3.
+  TP14: A test pad joined to ground.
+  TP2: A test pad on the 3.3 V rail.
+  TP3: A test pad on the crystal's input side.
+  TP4: A test pad on the crystal's output side.
+  TP5: A test pad on the debug clock line.
+  TP6: A test pad on the debug data line.
+  TP7: A test pad joined to ground.
+  TP8: A test pad on the flash memory's select line.
+  TP9: A test pad on the flash memory's clock line.
+  U1: The voltage regulator. It turns about 5 V into 3.3 V.
+  U2: The main chip. It runs your program.
+  U3: The flash memory. It keeps your program when power is off.
+  Y1: The crystal. It gives the main chip its steady beat.
+
+symptoms:
+  dark:
+    label: The power light is off
+    when: {led_off: D2}
+    complaint: There is a white light that should be on. It is not.
+    look: Plug the board in. Is the power light D2 off?
+  no_run:
+    label: The program does not run
+    when:
+      any:
+      - below: [+3.3V, 2.9]
+      - above: [+3.3V, 3.79]
+      - below: [+1V1, 0.97]
+      - above: [+1V1, 1.26]
+      - below: [/RUN, 1.97]
+      - below: [/QSPI_SS, 1.96]
+      - {shorted: /Xin}
+      - {shorted: /Xout}
+    complaint: My synth stopped making sound. The chip does nothing at all.
+    look: Plug the board in. Does the program fail to run?
+  no_header:
+    label: What I connect to it gets no power
+    when:
+      any:
+      - below: [J4.1, 4.4]
+      - below: [J4.2, 4.13]
+      - below: [J4.4, 2.9]
+    complaint: The knobs I wired to the 3.3 V pin went dead.
+  one_way:
+    label: It only works with the USB plug one way up
+    when: {flip_differs: VBUS}
+    complaint: Turn the plug over and it dies. Turn it back and it works.
+    look: Turn the USB-C plug over. Does the board behave differently?
+  hot:
+    label: Something gets hot, or the supply cuts out
+    when: {amps_above: 0.3}
+    complaint: It got too warm to leave plugged in.
+    look: Does the supply cut out, or does anything smell or feel warm from a few centimetres away?
+
+expected:
+  V:VBUS: {low: 4.75, high: 5.25, why: Worked out from the circuit}
+  R:VBUS: {low: 1500, high: null, why: Only the chips load this line with the power off}
+  V:VCC: {low: 4.46, high: 4.93, why: Worked out from the circuit}
+  R:VCC: {low: 1500, high: null, why: Only the chips load this line with the power off}
+  V:+3.3V: {low: 3.13, high: 3.46, why: Worked out from the circuit}
+  R:+3.3V: {low: 1500, high: null, why: Only the chips load this line with the power off}
+  V:+1V1: {low: 1.04, high: 1.15, why: Worked out from the circuit}
+  R:+1V1: {low: 1500, high: null, why: Only the chips load this line with the power off}
+  V:VBUS@flip: {low: 4.75, high: 5.25, why: A healthy USB-C socket works either way up}
+  V:J4.1: {low: 4.75, high: 5.25, why: Joined straight to its rail}
+  V:J4.2: {low: 4.46, high: 4.93, why: Joined straight to its rail}
+  V:J4.4: {low: 3.13, high: 3.46, why: Joined straight to its rail}
+  V:/RUN: {low: 2.95, high: 3.48, why: A resistor holds it high}
+  R:/RUN: {low: 30000, high: null, why: Nothing should pull this line down}
+  R:R1: {low: 4793.4, high: 5406.6, why: The part is marked 5.10 kΩ}
+  R:R12: {low: 939.4, high: 1060.6, why: The part is marked 1.00 kΩ}
+  R:R15: {low: 939.4, high: 1060.6, why: The part is marked 1.00 kΩ}
+  R:R2: {low: 4793.4, high: 5406.6, why: The part is marked 5.10 kΩ}
+  R:R3: {low: 4793.3, high: 5406.5, why: The part is marked 5.10 kΩ}
+  R:R4: {low: 24.8, high: 29.2, why: The part is marked 27.0 Ω}
+  R:R5: {low: 24.8, high: 29.2, why: The part is marked 27.0 Ω}
+  R:R6: {low: 4793.3, high: 5406.5, why: The part is marked 5.10 kΩ}
+  R:R7: {low: 4793.3, high: 5406.5, why: The part is marked 5.10 kΩ}
+  D:D2: {low: 1.62, high: 4.32, why: A working diode shows its own voltage drop}
+  D:D1: {low: 0.18, high: 0.48, why: A working diode shows its own voltage drop}
+  C:J1: {low: 0, high: 2, why: The input contact should join straight to its line}
+  V:/QSPI_SS: {low: 2.93, high: 3.46, why: The chip itself holds this line high}
+  R:/QSPI_SS: {low: 30000, high: null, why: Nothing should pull this line down}
+  V:/GPIO24: {low: 3.1, high: 3.55, why: 'Three equal resistors share out the 5 V, and this is two thirds of it'}
+  R:/Xin: {low: 30000, high: null, why: 'Only a tiny capacitor, the crystal and the chip are on this line'}
+  R:/Xout: {low: 30000, high: null, why: 'Only a tiny capacitor, the crystal and the chip are on this line'}
+  R:/SW1_{PULL-UP}: {low: 3000, high: null, why: Nothing joins this line to ground until SW1 is pressed}
+inner:
+  U2: {in: +3.3V, out: +1V1, volts: 1.1, dropout: 0.3, limit: 0.1, off_in: 40000, off_out: 9000}

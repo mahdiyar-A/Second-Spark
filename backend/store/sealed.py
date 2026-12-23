@@ -50,5 +50,11 @@ class SealedStore:
         packed = zlib.compress(json.dumps(plain, separators=(",", ":")).encode(), 9)
         case["id"] = base64.urlsafe_b64encode(nonce + self._box.encrypt(nonce, packed, None)).decode().rstrip("=")
 
+    def copy(self, case: dict) -> dict:
+        """Nothing here ever changes in place, so the old id already is a copy. A new one keeps callers simple."""
+        made = dict(case)
+        self.save(made)
+        return made
+
     def shelf(self, limit: int = 30) -> list[dict]:
         return []  # nothing is kept here; the browser keeps its own drawer

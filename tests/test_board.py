@@ -6,13 +6,25 @@ from conftest import BOARD_IDS
 from backend.board.parse import BoardError, parse_board, search
 from backend.board.sexpr import SexprError, parse
 
-PART_COUNTS = {"usbc-power": 8, "stm32-mini": 28, "stm32-breakout": 33}
+PART_COUNTS = {
+    "usbc-power": 8,
+    "stm32-mini": 28,
+    "stm32-breakout": 33,
+    "arduino-uno": 38,
+    "arduino-nano": 31,
+    "esp32-dev": 29,
+    "rp2040-pico": 58,
+}
 
 # Read by hand from the schematics, not from the parser's output.
 KNOWN_PADS = {
     "usbc-power": [("U1", "1", "+5V"), ("U1", "5", "+3V3"), ("U1", "4", None), ("J2", "2", "+3V3")],
     "stm32-mini": [("U2", "3", "VBUS"), ("D1", "2", "+3.3V"), ("FB1", "1", "+3.3VA"), ("R1", "2", "/BOOT0")],
     "stm32-breakout": [("RST", "2", "/NRST"), ("USB", "1", "VBUS"), ("BOOT", "1", "+3.3V")],
+    "arduino-uno": [("F1", "1", "/Vbus"), ("D3", "1", "+5V"), ("U4", "3", "+5V"), ("U3", "1", "GND")],
+    "arduino-nano": [("U2", "3", "VCC"), ("U3", "7", "/Vbus_f"), ("A1", "27", "+5V"), ("J2", "2", "+5V")],
+    "esp32-dev": [("U3", "3", "VBUS"), ("U3", "2", "+3.3V"), ("U1", "7", "VBUS"), ("U2", "2", "+3.3V")],
+    "rp2040-pico": [("D1", "2", "VBUS"), ("U1", "3", "VCC"), ("U1", "2", "+3.3V"), ("U2", "45", "+1V1")],
 }
 
 
@@ -36,12 +48,15 @@ def test_every_pad_is_on_the_board(boards, board_id):
 def test_tracks_meet_pads_so_rotation_is_right(boards, board_id):
     """If pads were turned the wrong way, tracks would end in empty space or on another net."""
     board = boards[board_id]
-    pads = [(ref, p) for ref, part in board.parts.items() for p in part.pads]
+    # Pads with no number are only openings in the paste layer.
+    pads = [(ref, p) for ref, part in board.parts.items() for p in part.pads if p.number]
 
     def inside(pad, x, y):
         t = math.radians(pad.angle)
         dx, dy = x - pad.x, y - pad.y
         u, v = dx * math.cos(t) - dy * math.sin(t), dx * math.sin(t) + dy * math.cos(t)
+        if pad.shape == "circle":
+            return math.hypot(u, v) <= pad.w / 2 + 0.01
         return abs(u) <= pad.w / 2 + 0.01 and abs(v) <= pad.h / 2 + 0.01
 
     touched = set()
