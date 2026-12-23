@@ -4,6 +4,7 @@ import type { CaseView, NewCase, Test, Value } from '../api/types'
 import { matchTest, type Dial } from '../meter/match'
 import { setSound, sound } from '../ui/sound'
 import { still } from '../ui/motion'
+import { drawer, keep } from './drawer'
 import { nextMove } from './next'
 import { currentTest, initial, reducer, type Action, type From, type State } from './reducer'
 
@@ -84,7 +85,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       await Promise.all(boards.map(async (b) => {
         if (!now.current.views[b.id]) dispatch({ type: 'view', view: await api.board(b.id) })
       }))
-      dispatch({ type: 'shelf', shelf: await api.closed() })
+      dispatch({ type: 'shelf', shelf: drawer(await api.closed()) })
     } catch (error) {
       fail(error)
     }
@@ -108,7 +109,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const leave = useCallback(() => {
     dispatch({ type: 'leave' })
-    api.closed().then((shelf) => dispatch({ type: 'shelf', shelf }), () => undefined)
+    api.closed().then((shelf) => dispatch({ type: 'shelf', shelf: drawer(shelf) }), () => undefined)
   }, [])
 
   const begin = useCallback((test: Test) => {
@@ -161,6 +162,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     if (!file) return
     const next = await api.verdict(file.id, accept, note)
     sound.stamp()
+    keep(next, now.current.board?.name ?? '')
     dispatch({ type: 'closed', file: next })
     askCoach(next, 'lesson')
   }), [once, askCoach])

@@ -20,50 +20,28 @@ def _call(name: str, *args) -> dict | None:
         return None
 
 
-def template(view: dict, moment: str) -> str:
-    verdict = view["verdict"]
-    if moment == "lesson" and view["outcome"]:
-        return view["outcome"]["lesson"]
-    if verdict["state"] == "solved":
-        return f"{verdict['label']}. Check the readings behind it, then confirm if you agree."
-    if verdict["state"] == "not_solved":
-        left = ", ".join(verdict["remaining"][:3])
-        return verdict["reason"] + (f" Still possible: {left}." if left else "")
-    if moment == "clue" and view["clues"]:
-        clue = view["clues"][-1]
-        state = "That is what a healthy board shows" if clue["ok"] else f"A healthy board shows {clue['healthy']}"
-        moves = [m for m in clue["moves"] if m["part"]]
-        if not moves:
-            return f"{state}. It does not change the suspects much."
-        up = max(moves, key=lambda m: m["after"] - m["before"])
-        down = min(moves, key=lambda m: m["after"] - m["before"])
-        said = []
-        if up["after"] > up["before"]:
-            said.append(f"{up['part']} looks more suspicious")
-        if down["after"] < down["before"]:
-            said.append(f"{down['part']} looks less so")
-        return f"{state}. {', and '.join(said)}."
-    return view["next"][0]["why"] if view["next"] else "Pick any test you like."
-
-
-def quick(view: dict, moment: str) -> dict:
+def quick(view: dict, moment: str, board: dict | None = None) -> dict:
     """Instant, and never uses the network."""
-    return {"text": template(view, moment), "source": "rule-based", "blocked": []}
+    return _call("instant", view, moment, board) or {
+        "text": view["next"][0]["why"] if view["next"] else view["verdict"]["reason"],
+        "source": "rule-based",
+        "blocked": [],
+    }
 
 
-def explain(view: dict, moment: str) -> dict:
-    return _call("explain", view, moment) or quick(view, moment)
+def explain(view: dict, moment: str, board: dict) -> dict:
+    return _call("explain", view, moment, board) or quick(view, moment, board)
 
 
 def intake(text: str, board: dict) -> dict:
-    return _call("intake", text, board) or {"symptoms": [], "parts": []}
+    return _call("intake", text, board) or {"symptoms": [], "weights": {}, "refused": False, "notice": ""}
 
 
-def parse_clue(text: str, view: dict) -> dict:
-    return _call("parse_clue", text, view) or {
+def parse_clue(text: str, view: dict, board: dict) -> dict:
+    return _call("parse_clue", text, view, board) or {
         "ok": False, "problem": "Typed clues are not available right now. Choose a test and enter the number.",
     }  # fmt: skip
 
 
-def challenge(text: str, view: dict) -> dict | None:
-    return _call("challenge", text, view)
+def challenge(text: str, view: dict, board: dict) -> dict | None:
+    return _call("challenge", text, view, board)

@@ -5,13 +5,30 @@ from fastapi.testclient import TestClient
 
 from backend.api import routes
 from backend.store.db import CaseStore
+from backend.store.sealed import MAX_ID, SealedStore
 
 
-@pytest.fixture
-def client(tmp_path):
-    db = CaseStore(tmp_path / "cases.db")
+class Browser(TestClient):
+    """Follows a case as the browser does: a sealed case has a new id after every change."""
+
+    def request(self, method, url, **kw):
+        self.latest = getattr(self, "latest", {})
+        for old, new in self.latest.items():
+            url = str(url).replace(old, new)
+        answer = super().request(method, url, **kw)
+        case = answer.json()
+        if answer.is_success and isinstance(case, dict) and "clues" in case:
+            here = next((i for i in str(url).split("/") if len(i) > 15), case["id"])
+            for old in [k for k, v in self.latest.items() if v == here] + [here]:
+                self.latest[old] = case["id"]
+        return answer
+
+
+@pytest.fixture(params=["sqlite", "sealed"])
+def client(tmp_path, request):
+    db = CaseStore(tmp_path / "cases.db") if request.param == "sqlite" else SealedStore("test key")
     routes.app.dependency_overrides[routes.store] = lambda: db
-    with TestClient(routes.app) as c:
+    with Browser(routes.app) as c:
         c.db = db
         yield c
     routes.app.dependency_overrides.clear()
@@ -48,7 +65,8 @@ def test_a_whole_practice_case(client):
     assert done["closed_at"] and done["outcome"]["truth"]["label"] and done["outcome"]["lesson"]
     assert done["outcome"]["tests_used"] == len(done["clues"]) == done["outcome"]["planner_tests"]
     assert done["next"] == [] and done["tests"] == []
-    assert client.get("/api/cases").json()[0]["id"] == case["id"]
+    if isinstance(client.db, CaseStore):
+        assert client.get("/api/cases").json()[0]["id"] == case["id"]
     again = client.post(f"/api/cases/{case['id']}/clues", json={"test_id": "V:+5V"})
     assert again.status_code == 409 and "closed" in again.json()["detail"]
 
@@ -142,3 +160,36 @@ def test_the_case_goes_on_when_the_coach_breaks(client, monkeypatch):
 def test_unknown_case_and_route(client):
     assert client.get("/api/cases/nope").status_code == 404
     assert client.get("/api/what").status_code == 404
+
+
+def test_a_sealed_case_cannot_be_read_or_changed():
+    store = SealedStore("one")
+    case = store.create("practice", {"truth": {"part": "U1"}, "clues": []})
+    assert store.get(case["id"])["body"]["truth"]["part"] == "U1"
+    assert SealedStore("two").get(case["id"]) is None
+    swapped = ("A" if case["id"][20] != "A" else "B").join([case["id"][:20], case["id"][21:]])
+    for bad in (swapped, case["id"][:-4], "", "x", "!!", "a" * (MAX_ID + 1)):
+        assert store.get(bad) is None
+
+
+@pytest.mark.parametrize("board", ["usbc-power", "stm32-breakout"])
+def test_a_long_sealed_case_still_fits_in_a_link(board):
+    routes.app.dependency_overrides[routes.store] = lambda: SealedStore("k")
+    try:
+        client = Browser(routes.app)
+        case = start(client, board)
+        client.post(f"/api/cases/{case['id']}/safety", json={"confirm": True})
+        for test in case["tests"][:30]:
+            case = client.post(f"/api/cases/{case['id']}/clues", json={"test_id": test["id"]}).json()
+        assert case["clues"] and len(case["id"]) < MAX_ID / 2
+    finally:
+        routes.app.dependency_overrides.clear()
+
+
+def test_a_part_the_person_already_replaced_is_not_made_more_suspicious(client):
+    def odds(text):
+        body = {"board": "stm32-mini", "mode": "repair", "symptoms": ["dark"], "text": text}
+        case = client.post("/api/cases", json=body).json()
+        return next(s["p"] for s in case["suspects"] if s["part"] == "D1")
+
+    assert odds("I already replaced D1 and it is still dark") <= odds("it is dark")

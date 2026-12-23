@@ -7,7 +7,7 @@ import os
 import secrets
 import sqlite3
 import threading
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 DEFAULT_PATH = Path(os.environ.get("SECOND_SPARK_DB", "second_spark.db"))
@@ -42,8 +42,8 @@ class CaseStore:
         case_id = secrets.token_urlsafe(12)
         with self.lock, self._db:
             self._db.execute(
-                "DELETE FROM cases WHERE closed_at IS NULL AND opened_at < datetime('now', ?)",
-                (f"-{KEEP_OPEN_HOURS} hours",),
+                "DELETE FROM cases WHERE closed_at IS NULL AND opened_at < ?",
+                ((datetime.now(UTC) - timedelta(hours=KEEP_OPEN_HOURS)).isoformat(timespec="seconds"),),
             )
             self._db.execute(
                 "INSERT INTO cases (id, mode, opened_at, body) VALUES (?, ?, ?, ?)",

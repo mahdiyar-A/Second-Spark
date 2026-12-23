@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 import random
 import secrets
 from functools import lru_cache
@@ -18,8 +19,9 @@ from backend.engine.bench import Bench, Truth, draw_truth
 from backend.engine.hypotheses import Predictions
 from backend.engine.model import OL, Test, Value, board_ids, load_model
 from backend.engine.planner import run_alone, say
-from backend.engine.update import HINT_CAP, Case, Clue
+from backend.engine.update import Case, Clue
 from backend.store.db import CaseStore, now
+from backend.store.sealed import SealedStore
 
 from . import coaching, views
 
@@ -38,11 +40,18 @@ def predictions(board_id: str) -> Predictions:
 
 
 @lru_cache
-def store() -> CaseStore:
-    return CaseStore()
+def store() -> CaseStore | SealedStore:
+    """SQLite, unless a key is set because the host has no lasting disk. Then each case travels in its own link."""
+    key = os.environ.get("SECOND_SPARK_SEAL_KEY")
+    return SealedStore(key) if key else CaseStore()
 
 
-Store = Annotated[CaseStore, Depends(store)]
+Store = Annotated[CaseStore | SealedStore, Depends(store)]
+
+
+@lru_cache
+def geometry(board_id: str) -> dict:
+    return views.board_view(predictions(board_id).model)
 
 
 def board(board_id: str) -> Predictions:
@@ -104,7 +113,7 @@ def engine_case(body: dict) -> Case:
 def render(row: dict, moment: str = "next") -> dict:
     body = row["body"]
     view = views.case_view(predictions(body["board"]), engine_case(body), row)
-    return {**view, "coach": coaching.quick(view, "lesson" if view["outcome"] else moment)}
+    return {**view, "coach": coaching.quick(view, "lesson" if view["outcome"] else moment, geometry(body["board"]))}
 
 
 def bench_of(body: dict) -> Bench:
@@ -150,7 +159,8 @@ def list_boards() -> list[dict]:
 
 @api.get("/boards/{board_id}")
 def get_board(board_id: str) -> dict:
-    return views.board_view(board(board_id).model)
+    board(board_id)
+    return geometry(board_id)
 
 
 @api.post("/cases", status_code=201)
@@ -169,10 +179,12 @@ def open_case(new: NewCase, db: Store) -> dict:
         raise HTTPException(422, refusal)
     symptoms = [s for s in dict.fromkeys(new.symptoms) if s in model.symptoms]
     if new.text:
-        read = coaching.intake(new.text, views.board_view(model))
+        read = coaching.intake(new.text, geometry(new.board))
+        if read.get("refused"):
+            raise HTTPException(422, read.get("notice") or safety.MAINS_REFUSAL)
         symptoms += [s for s in read.get("symptoms", []) if s in model.symptoms and s not in symptoms]
         # A part the person named is a hint, never proof: evidence can always overturn it.
-        body["hints"] = {p: HINT_CAP for p in read.get("parts", []) if p in pred.parts}
+        body["hints"] = {p: w for p, w in read.get("weights", {}).items() if p in pred.parts}
     if not symptoms:
         raise HTTPException(422, "Choose at least one thing that is wrong, so there is somewhere to start.")
     labels = ". ".join(model.symptoms[s]["label"] for s in symptoms)
@@ -234,7 +246,8 @@ def add_clue(case_id: str, new: NewClue, db: Store) -> dict:
 
 @api.post("/cases/{case_id}/clues/parse")
 def parse_clue(case_id: str, said: Text, db: Store) -> dict:
-    return coaching.parse_clue(said.text, render(fetch(db, case_id, open_only=True)))
+    row = fetch(db, case_id, open_only=True)
+    return coaching.parse_clue(said.text, render(row), geometry(row["body"]["board"]))
 
 
 @api.delete("/cases/{case_id}/clues/last")
@@ -250,12 +263,14 @@ def undo(case_id: str, db: Store) -> dict:
 
 @api.post("/cases/{case_id}/coach")
 def coach(case_id: str, ask: Moment, db: Store) -> dict:
-    return coaching.explain(render(fetch(db, case_id), ask.moment), ask.moment)
+    row = fetch(db, case_id)
+    return coaching.explain(render(row, ask.moment), ask.moment, geometry(row["body"]["board"]))
 
 
 @api.post("/cases/{case_id}/challenge")
 def challenge(case_id: str, said: Text, db: Store) -> dict:
-    result = coaching.challenge(said.text, render(fetch(db, case_id)))
+    row = fetch(db, case_id)
+    result = coaching.challenge(said.text, render(row), geometry(row["body"]["board"]))
     if result is None:
         raise HTTPException(503, "The checker is not available right now. Try again in a moment.")
     return result

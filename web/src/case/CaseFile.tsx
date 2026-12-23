@@ -19,15 +19,17 @@ export function CaseFile() {
     : truth && !end.accepted && truth.part && truth.part === file.verdict.part ? `The readings were right. ${truth.label}.`
     : truth ? (end.accepted ? `It was not ${file.verdict.part}. ${truth.label}.` : `${truth.label}.`)
       : end.accepted ? `${file.verdict.label}.` : 'Closed without a verdict.'
-  const stamp = end.correct ? 'Solved' : end.accepted && !file.simulated ? 'Confirmed' : 'Not solved'
   const known = truth && file.suspects.find((q) => q.part === truth.part)
+  const passed = Boolean(truth?.part && !end.accepted && truth.part === file.verdict.part)
+  const unknowable = Boolean(truth && !known && !end.accepted)
+  const stamp = end.correct ? 'Solved' : end.accepted && !file.simulated ? 'Confirmed' : passed ? 'Not signed' : unknowable ? 'Left open' : 'Not solved'
   const told = !end.correct && truth ? known?.evidence.length === 0 || known === undefined : false
   const better = !end.correct && truth ? file.next[0] ?? file.tests[0] : undefined
   const plan = end.planner_tests
   const pace = plan === null ? null : end.tests_used < plan ? `${plan - end.tests_used} fewer than the bench planner needed.` : end.tests_used === plan ? 'The same number the bench planner needed.' : `The bench planner did it in ${plan}.`
   const coach = s.coach && s.coach.text !== end.lesson ? s.coach : null
   return (
-    <div className={css.wrap} data-quiet={!end.correct || undefined}>
+    <div className={css.wrap} data-quiet={!(end.correct || unknowable) || undefined}>
       <article ref={box} className={css.sheet} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Case file" data-print>
         <Close onClick={() => dispatch({ type: 'ending', ending: null })} label="Back to the bench" />
         <header>
@@ -36,7 +38,7 @@ export function CaseFile() {
             <h2>{headline}</h2>
             <p className={css.said}>{file.complaint}</p>
           </div>
-          <p className={css.stamp} data-ok={end.correct || undefined}>{stamp}</p>
+          <p className={css.stamp} data-ok={end.correct || unknowable || undefined}>{stamp}</p>
         </header>
         <div className={css.cols}>
           <figure><BoardPicture board={board} title={`Drawing of ${board.name}`} mark={truth?.part ?? file.verdict.part} />
@@ -53,8 +55,9 @@ export function CaseFile() {
           <h3>What this one teaches</h3>
           <p><Plain text={end.lesson} /></p>
           {coach && <p>{coach.text} <small>({coach.source === 'rule-based' ? 'written by fixed rules' : `written by ${coach.source}, then checked`})</small></p>}
-          {told && <p>None of the readings above touched {truth?.part ?? 'the real cause'} directly.</p>}
-          {better && <p>The next useful test would have been: <b>{better.label}</b></p>}
+          {unknowable && <p>No meter reading on this bench can show this fault. Leaving the case open was the right call.</p>}
+          {told && !unknowable && <p>None of the readings above touched {truth?.part ?? 'the real cause'} directly.</p>}
+          {better && !unknowable && !passed && <p>The next useful test would have been: <b>{better.label}</b></p>}
         </section>
         <footer>
           <button className={css.main} onClick={leave}>Next case<Key>Enter</Key></button>
