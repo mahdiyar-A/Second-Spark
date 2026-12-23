@@ -125,7 +125,10 @@ def main() -> int:
     rough = [r for p in preds for r in play(p, args.split, args.count, condition="rough")]
 
     print(f"SIMULATED benchmark, {args.split} set, {len(engine)} injected faults\n")
-    compared = {"engine alone": engine, "engine + rule-based coach": words, "random test order": chance, "engine, rough bench": rough}
+    compared = {
+        "engine alone": engine, "engine + rule-based coach": words,
+        "random test order": chance, "engine, rough bench": rough,
+    }  # fmt: skip
     print(table({name: summary(results) for name, results in compared.items()}))
     print("\nEngine alone, by board\n")
     print(table({p.model.id: summary([r for r in engine if r.board == p.model.id]) for p in preds}))
