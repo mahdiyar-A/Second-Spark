@@ -45,7 +45,7 @@ export function RepairForm() {
         <button className={css.go} disabled={!board || s.opening}>{s.opening ? 'Opening the case' : 'Open the case'}</button>
       </div>
       <p className={css.data}>
-        Only work on boards fed by USB or a low-voltage supply, never mains. Your notes and readings are stored on this server under a private link and never join the closed cases drawer.
+        Only work on boards fed by USB or a low-voltage supply, never mains. Your notes and readings can only be opened with this case's private link, and never join the closed cases drawer.
         Unfinished cases are deleted after about two days. If a language model is switched on, your words are sent to it to be read.
       </p>
     </form>

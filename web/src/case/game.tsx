@@ -164,6 +164,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     sound.stamp()
     keep(next, now.current.board?.name ?? '')
     dispatch({ type: 'closed', file: next })
+    dispatch({ type: 'shelf', shelf: drawer(now.current.shelf) })
     askCoach(next, 'lesson')
   }), [once, askCoach])
 
