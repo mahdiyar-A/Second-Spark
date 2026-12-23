@@ -9,3 +9,5 @@ dist/
 .env
 *.db-*
 *.log
+test-results/
+playwright-report/

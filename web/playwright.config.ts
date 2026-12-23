@@ -8,5 +8,6 @@ export default defineConfig({
     viewport: { width: 1440, height: 900 },
     launchOptions: { executablePath: '/usr/bin/google-chrome' },
   },
-  webServer: { command: 'npm run dev', url: 'http://localhost:5173', reuseExistingServer: true },
+  // With WEB_URL set, the site under test is already running somewhere.
+  webServer: process.env.WEB_URL ? undefined : { command: 'npm run dev', url: 'http://localhost:5173', reuseExistingServer: true },
 })

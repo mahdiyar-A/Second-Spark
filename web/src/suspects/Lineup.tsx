@@ -34,7 +34,7 @@ export function Lineup() {
           {[...standing].sort((a, b) => keyOf(a.part).localeCompare(keyOf(b.part))).map((q) => {
             const key = keyOf(q.part)
             const rank = standing.indexOf(q)
-            const name = q.part ?? 'Something not on this list'
+            const name = q.part ?? 'Other, something not on this list'
             return (
               <li key={key} className={css.place} style={{ '--rank': rank, '--p': q.p } as CSSProperties} data-top={rank === 0 || undefined}>
                 <button
@@ -73,7 +73,7 @@ export function Lineup() {
             return (
               <li key={key}>
                 <button data-suspect={key} data-seat="down" data-out={out || undefined} data-open={s.suspect === key || undefined} onClick={() => open(q)}
-                  aria-label={`${q.part ?? 'Something not on this list'}: ${percent(q.p)}, ${q.word}`}
+                  aria-label={`${q.part ?? 'Other, something not on this list'}: ${percent(q.p)}, ${q.word}`}
                   onPointerEnter={() => hover(q)} onPointerLeave={() => hover(null)} onFocus={() => hover(q)} onBlur={() => hover(null)}>
                   <Figure kind={q.kind} value={q.value} name={key} ghost={out} /><span>{q.part ?? 'Other'}</span>
                 </button>

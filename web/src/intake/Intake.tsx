@@ -51,7 +51,7 @@ function Bag({ card, view, first, torn, busy, onOpen }: { card: BoardCard; view?
   }
   return (
     <button className={css.lot} data-torn={torn || undefined} disabled={busy} onClick={() => onOpen(where)}
-      aria-label={`Open the ${card.name}. ${LEVEL[card.difficulty]}, about ${card.minutes} minutes, ${card.parts} parts. ${card.blurb}`}>
+      aria-label={`Open the ${card.name}. ${first ? 'Start with this one' : 'Open this case'}. ${LEVEL[card.difficulty]}, about ${card.minutes} minutes, ${card.parts} parts. ${card.blurb}`}>
       <span className={css.bag} style={{ '--w': view?.width ?? 40, '--h': view?.height ?? 30 } as CSSProperties}>
         <span className={css.back} />
         <span className={css.board} ref={art}>{view && <BoardPicture board={view} />}</span>

@@ -27,7 +27,7 @@ export function Rail() {
       )}
       <span className={css.name}>Second Spark</span>
       <button onClick={panel('shelf')} aria-pressed={s.panel === 'shelf'}><I><path d="M3 4h14v12H3zM3 10h14M8.5 7h3M8.5 13h3" /></I><span>Closed cases</span></button>
-      <button onClick={() => dispatch({ type: 'sound' })} aria-pressed={s.sound} aria-label={s.sound ? 'Sound is on' : 'Sound is off'}>
+      <button onClick={() => dispatch({ type: 'sound' })} aria-pressed={s.sound}>
         <I><path d="M3 8v4h3l4 3V5L6 8z" />{s.sound ? <path d="M13 7a4 4 0 0 1 0 6M15 4.5a8 8 0 0 1 0 11" /> : <path d="M13 8l4 4M17 8l-4 4" />}</I><span>{s.sound ? 'Sound on' : 'Sound off'}</span><kbd>S</kbd>
       </button>
       <button onClick={panel('help')} aria-pressed={s.panel === 'help'}><I><path d="M7 7.5a3 3 0 1 1 4.4 2.6C10.300 10.700 10 11.300 10 12.500M10 15.500v.3" /></I><span>Help</span><kbd>?</kbd></button>
