@@ -42,6 +42,20 @@ function Passive({ part }: { part: Part }) {
           <path d={`M${-l * 0.2} ${-w * 0.12}h${l * 0.4}M${-l * 0.2} ${w * 0.12}h${l * 0.4}`} stroke="#8d9096" strokeWidth={w * 0.05} opacity="0.55" />
         </>
       )}
+      {part.kind === 'diode' && (
+        <>
+          <rect x={-l / 2 + cap * 0.7} y={-w * 0.56} width={l - 1.4 * cap} height={w * 1.12} rx={w * 0.06} fill="url(#epoxy)" />
+          <rect x={-l / 2 + cap * 1.1} y={-w * 0.56} width={l * 0.09} height={w * 1.12} fill="#dfe5e4" />
+          {w > 0.7 && <path d={`M${l * 0.12} ${-w * 0.2}V${w * 0.2}L${-l * 0.08} 0zM${-l * 0.08} ${-w * 0.2}V${w * 0.2}`} fill="none" stroke="#9aa6aa" strokeWidth={w * 0.06} strokeLinejoin="round" />}
+        </>
+      )}
+      {part.kind === 'fuse' && (
+        <>
+          <rect x={-l / 2 + cap} y={-w / 2} width={l - 2 * cap} height={w} fill="#2f6b4a" />
+          <rect x={-l / 2 + cap} y={-w / 2} width={l - 2 * cap} height={w * 0.1} fill="#fff" opacity="0.22" />
+          <path d={`M${-l * 0.2} ${w * 0.05}q${l * 0.1} ${-w * 0.42} ${l * 0.2} 0t${l * 0.2} 0`} fill="none" stroke="#dcebe0" strokeWidth={w * 0.08} strokeLinecap="round" />
+        </>
+      )}
       {part.kind === 'led' && (
         <>
           <rect x={-l / 2 + cap * 0.7} y={-w / 2} width={l - 1.4 * cap} height={w} rx={w * 0.06} fill="#e9e6da" />
@@ -104,8 +118,8 @@ function Header({ part }: { part: Part }) {
   const c = h * 0.28
   return (
     <g>
-      {part.pads.map((p) => (
-        <g key={p.number} transform={`translate(${p.x} ${p.y})`}>
+      {part.pads.map((p, i) => (
+        <g key={i} transform={`translate(${p.x} ${p.y})`}>
           <path d={`M${-h + c} ${-h}H${h - c}L${h} ${-h + c}V${h - c}L${h - c} ${h}H${-h + c}L${-h} ${h - c}V${-h + c}Z`} fill="url(#nylon)" />
           <path d={`M${-h} ${h - c}V${-h + c}L${-h + c} ${-h}H${h - c}`} fill="none" stroke="#5c656b" strokeWidth="0.06" />
           <rect x={-h * 0.42} y={-h * 0.42} width={h * 0.84} height={h * 0.84} fill="#0c0f11" />
@@ -150,10 +164,10 @@ function Tact({ part, board }: { part: Part; board: Frame }) {
   const r = Math.min(b.w, b.h) * 0.27
   return (
     <g>
-      {part.pads.map((p) => (
-        <path key={p.number} d={`M${cx + (p.x - cx) * 0.6} ${cy + (p.y - cy) * 0.6}L${p.x} ${p.y}`} stroke="url(#tin)" strokeWidth="0.95" />
+      {part.pads.map((p, i) => (
+        <path key={i} d={`M${cx + (p.x - cx) * 0.6} ${cy + (p.y - cy) * 0.6}L${p.x} ${p.y}`} stroke="url(#tin)" strokeWidth="0.95" />
       ))}
-      {part.pads.map((p) => <path key={p.number} d={`M${cx + (p.x - cx) * 0.6} ${cy + (p.y - cy) * 0.6}L${p.x} ${p.y}`} stroke="#c3cbcd" strokeWidth="0.95" />)}
+      {part.pads.map((p, i) => <path key={i} d={`M${cx + (p.x - cx) * 0.6} ${cy + (p.y - cy) * 0.6}L${p.x} ${p.y}`} stroke="#c3cbcd" strokeWidth="0.95" />)}
       <Rect b={b} r={0.3} fill="#1c2124" />
       <Rect b={{ x: b.x + 0.18, y: b.y + 0.18, w: b.w - 0.36, h: b.h - 0.36 }} r={0.25} fill="url(#steel)" />
       {[[0.45, 0.45], [b.w - 0.45, 0.45], [0.45, b.h - 0.45], [b.w - 0.45, b.h - 0.45]].map(([x, y]) => (

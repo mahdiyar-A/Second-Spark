@@ -1,5 +1,7 @@
+import { inUse, packOf } from './packs'
 import type {
-  BoardCard, BoardView, CaseView, Challenge, ClosedCase, Coach, NewCase, Parsed, Reading, Value,
+  BoardBuilt, BoardCard, BoardRead, BoardView, Breakable, Broken, CaseView, Challenge, ClosedCase, Coach, Compared,
+  Debrief, Interview, NewCase, Order, Pack, Pair, Parsed, Reading, Theory, Value,
 } from './types'
 
 /** `status` 0 means the server could not be reached at all. */
@@ -9,12 +11,12 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function send<T>(method: string, path: string, body?: unknown, own = false): Promise<T> {
   let response: Response
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json', ...(own && { 'x-own-board': '1' }) },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
@@ -31,12 +33,28 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   throw new ApiError(response.status, detail)
 }
 
+/** A server that has never met the player's own board answers 428. It gets the board from this browser and is asked again. */
+async function call<T>(method: string, path: string, body?: Record<string, unknown>): Promise<T> {
+  for (let left = 3; ; left--) {
+    try {
+      return await send<T>(method, path, body)
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 428) throw error
+      const pack = await packOf(/own-\w+/.exec(`${path} ${String(body?.board ?? '')}`)?.[0] ?? inUse())
+      if (!pack) throw new ApiError(404, 'This case is about a board that only its owner has. Ask them for the KiCad file.')
+      if (method !== 'GET') return send<T>(method, path, { ...body, own_board: pack }, true)
+      if (!left) throw error
+      await send('POST', '/boards/build', pack)
+    }
+  }
+}
+
 const seg = encodeURIComponent
 
 export const api = {
   boards: () => call<BoardCard[]>('GET', '/boards'),
   board: (id: string) => call<BoardView>('GET', `/boards/${seg(id)}`),
-  open: (body: NewCase) => call<CaseView>('POST', '/cases', body),
+  open: (body: NewCase) => call<CaseView>('POST', '/cases', { ...body }),
   get: (id: string) => call<CaseView>('GET', `/cases/${seg(id)}`),
   closed: () => call<ClosedCase[]>('GET', '/cases'),
   safety: (id: string) => call<CaseView>('POST', `/cases/${seg(id)}/safety`, { confirm: true }),
@@ -47,4 +65,23 @@ export const api = {
   coach: (id: string, moment: 'next' | 'clue' | 'lesson') => call<Coach>('POST', `/cases/${seg(id)}/coach`, { moment }),
   challenge: (id: string, text: string) => call<Challenge>('POST', `/cases/${seg(id)}/challenge`, { text }),
   verdict: (id: string, accept: boolean, note?: string) => call<CaseView>('POST', `/cases/${seg(id)}/verdict`, { accept, note }),
+
+  copy: (id: string) => call<CaseView>('POST', `/cases/${seg(id)}/copy`),
+  fix: (id: string, part: string) => call<CaseView>('POST', `/cases/${seg(id)}/fix`, { part }),
+  retest: (id: string, test_id: string, value?: Value) => call<CaseView>('POST', `/cases/${seg(id)}/retest`, { test_id, value }),
+
+  faults: (board: string) => call<Breakable[]>('GET', `/boards/${seg(board)}/faults`),
+  breakIt: (board: string, part: string, mode: string) => call<Broken>('POST', `/boards/${seg(board)}/break`, { part, mode }),
+  plant: (board: string, part: string, mode: string, complaint = '') => call<{ code: string }>('POST', '/plants', { board, part, mode, complaint }),
+  openPlant: (code: string) => call<CaseView>('POST', `/plants/${seg(code)}/open`),
+
+  readBoard: (file: string, name: string, ask_ai: boolean) => call<BoardRead>('POST', '/boards/read', { file, name, ask_ai }),
+  buildBoard: (pack: Pack) => call<BoardBuilt>('POST', '/boards/build', { ...pack }),
+  compare: (points: Pair[]) => call<Compared>('POST', '/compare', { points }),
+
+  order: (text: string) => call<Order>('POST', '/cases/order', { text }),
+  interview: (id: string, text: string) => call<Interview>('POST', `/cases/${seg(id)}/interview`, { text }),
+  theory: (id: string, text: string) => call<Theory>('POST', `/cases/${seg(id)}/theory`, { text }),
+  ask: (id: string, text: string) => call<Coach>('POST', `/cases/${seg(id)}/ask`, { text }),
+  debrief: (id: string) => call<Debrief>('GET', `/cases/${seg(id)}/debrief`),
 }

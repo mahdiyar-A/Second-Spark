@@ -1,10 +1,12 @@
-import type { BoardCard, BoardView, CaseView, ClosedCase, Coach, Mode, Reading, Test } from '../api/types'
+import type { BoardCard, BoardView, CaseView, ClosedCase, Coach, OwnBoard, Reading, Test } from '../api/types'
 import type { PadRef } from '../board/geometry'
 import { isProbed, type Dial } from '../meter/match'
 
 export type Step = 'ready' | 'flying' | 'measuring' | 'read' | 'saving'
-export type Ending = 'docket' | 'power' | 'quiet' | 'file'
-export type Panel = 'search' | 'fool' | 'tests' | 'help' | 'shelf'
+export type Ending = 'docket' | 'power' | 'quiet' | 'file' | 'fix'
+export type Panel = 'search' | 'fool' | 'tests' | 'help' | 'shelf' | 'owner' | 'ask' | 'theory' | 'versions'
+/** What the front hall is set up for. */
+export type Desk = 'practice' | 'break' | 'repair' | 'own' | 'compare'
 export type Tray = 'meter' | 'suspects' | 'clues'
 export type From = { x: number; y: number; w: number; h: number }
 export type Probes = Record<'red' | 'black', PadRef | null>
@@ -17,8 +19,10 @@ export interface State {
   boards: BoardCard[]
   views: Record<string, BoardView>
   shelf: ClosedCase[]
-  scene: 'intake' | 'case'
-  intake: Mode
+  scene: 'intake' | 'case' | 'break'
+  desk: Desk
+  own: string[] // boards the player brought, by id
+  brief: string // what the order desk said about this case
   opening: boolean
   from: From | null
   board: BoardView | null
@@ -45,7 +49,7 @@ export interface State {
 const parked: Probes = { red: null, black: null }
 
 export const initial: State = {
-  link: 'loading', boards: [], views: {}, shelf: [], scene: 'intake', intake: 'practice', opening: false, from: null,
+  link: 'loading', boards: [], views: {}, shelf: [], scene: 'intake', desk: 'practice', own: [], brief: '', opening: false, from: null,
   board: null, file: null, step: 'ready', testId: null, reading: null, probes: parked, dial: 'off', supplyOn: false,
   suspect: null, clue: null, coach: null, ending: null, panel: null, loupe: false, sound: false, tray: 'meter',
   tips: null, notice: null, live: '',
@@ -57,10 +61,15 @@ export type Action =
   | { type: 'shelf'; shelf: ClosedCase[] }
   | { type: 'down' }
   | { type: 'reconnect' }
-  | { type: 'intake'; mode: Mode }
+  | { type: 'desk'; desk: Desk }
+  | { type: 'own'; boards: OwnBoard[] }
+  | { type: 'disown'; id: string }
+  | { type: 'break'; board: BoardView }
   | { type: 'opening'; board: BoardView }
   | { type: 'openFailed' }
-  | { type: 'opened'; file: CaseView; tips: boolean; from: From | null }
+  | { type: 'opened'; file: CaseView; tips: boolean; from: From | null; brief?: string }
+  | { type: 'update'; file: CaseView; live?: string }
+  | { type: 'swapped'; file: CaseView }
   | { type: 'pick'; testId: string }
   | { type: 'fly'; test: Test; probes?: Probes }
   | { type: 'guide'; test: Test }
@@ -113,24 +122,43 @@ export function moverOf(file: CaseView, clueId: string): string | null {
   return best && Math.abs(best.after - best.before) > 0.004 ? keyOf(best.part) : null
 }
 
+/** Back to an empty bench, keeping what belongs to the hall. */
+const fresh = (s: State): State => ({
+  ...initial, link: s.link, boards: s.boards, views: s.views, own: s.own, shelf: s.shelf, sound: s.sound, desk: s.desk,
+})
+
 const settled = { step: 'ready', testId: null, reading: null } as const
 
 export function reducer(s: State, a: Action): State {
   switch (a.type) {
-    case 'boards': return { ...s, boards: a.boards, link: 'ok' }
+    case 'boards': return { ...s, boards: [...a.boards, ...s.boards.filter((b) => s.own.includes(b.id))], link: 'ok' }
     case 'view': return { ...s, views: { ...s.views, [a.view.id]: a.view } }
     case 'shelf': return { ...s, shelf: a.shelf }
     case 'down': return { ...s, link: 'down', opening: false, step: s.step === 'read' ? 'read' : 'ready' }
     case 'reconnect': return { ...s, link: s.boards.length ? 'ok' : 'loading' }
-    case 'intake': return { ...s, intake: a.mode }
+    case 'desk': return { ...s, desk: a.desk, notice: null }
+    case 'own': {
+      const added = a.boards.filter((b) => !s.boards.some((q) => q.id === b.card.id))
+      return {
+        ...s, boards: [...s.boards, ...added.map((b) => b.card)], own: [...s.own, ...added.map((b) => b.card.id)],
+        views: { ...s.views, ...Object.fromEntries(a.boards.map((b) => [b.card.id, b.view])) },
+      }
+    }
+    case 'disown': return { ...s, boards: s.boards.filter((b) => b.id !== a.id), own: s.own.filter((id) => id !== a.id) }
+    case 'break': return { ...fresh(s), scene: 'break', board: a.board }
     case 'opening': return { ...s, opening: true, board: a.board, notice: null }
     case 'openFailed': return { ...s, opening: false, board: null }
     case 'opened':
       return {
-        ...initial, link: 'ok', boards: s.boards, views: s.views, shelf: s.shelf, sound: s.sound, board: s.board, from: a.from,
-        scene: 'case', file: a.file, tips: a.tips ? 0 : null,
+        ...fresh(s), link: 'ok', board: s.board, from: a.from, brief: a.brief ?? '', scene: 'case', file: a.file, tips: a.tips ? 0 : null,
         live: `Case ${a.file.number} is open. ${a.file.complaint} ${rankingSentence(a.file)}`,
       }
+    // The same case, changed by something other than a reading: an answer from the owner, a retest, an older version.
+    case 'update':
+      return { ...s, file: a.file, coach: null, ...(s.step === 'ready' ? {} : settled), live: a.live ?? s.live }
+    case 'swapped':
+      return { ...s, ...settled, file: a.file, probes: parked, dial: 'off', suspect: null, panel: null, clue: null, ending: 'fix',
+        live: `${a.file.fix?.part ?? 'The part'} is swapped. Measure again to see if it helped.` }
     case 'pick': return s.step === 'ready' ? { ...s, testId: a.testId, panel: null } : s
     case 'fly':
       return {
@@ -178,7 +206,7 @@ export function reducer(s: State, a: Action): State {
     case 'notice': return { ...s, notice: { id: (s.notice?.id ?? 0) + 1, text: a.text, bad: a.bad ?? false } }
     case 'quiet': return { ...s, notice: null }
     case 'leave':
-      return { ...initial, link: s.link, boards: s.boards, views: s.views, shelf: s.shelf, sound: s.sound }
+      return fresh(s)
   }
 }
 

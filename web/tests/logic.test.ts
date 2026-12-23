@@ -23,7 +23,7 @@ const test = (over: Partial<Test>): Test => ({
 const file = (over: Partial<CaseView> = {}): CaseView => ({
   id: 'a', number: 'SS-0001', board: 'usbc-power', mode: 'practice', simulated: true, opened_at: '', closed_at: null, complaint: '', symptoms: [],
   clues: [], suspects: [], next: [test({})], tests: [test({})], verdict: { state: 'open', part: null, mode: null, label: '', p: 0, reason: '', remaining: [] },
-  coach: { text: '', source: 'rule-based', blocked: [] }, safety: { confirmed: false, warnings: [] }, outcome: null, ...over,
+  coach: { text: '', source: 'rule-based', blocked: [] }, safety: { confirmed: false, warnings: [] }, outcome: null, fix: null, planted: false, ...over,
 })
 const at = (over: Partial<State>): State => ({ ...initial, scene: 'case', board: usbc, file: file(), ...over })
 

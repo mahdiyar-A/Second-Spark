@@ -53,7 +53,7 @@ export type Look = 'passive' | 'chip' | 'header' | 'usb' | 'tact' | 'slide' | 'c
 
 export function lookOf(part: Part): Look {
   switch (part.kind) {
-    case 'resistor': case 'capacitor': case 'led': case 'ferrite':
+    case 'resistor': case 'capacitor': case 'led': case 'ferrite': case 'diode': case 'fuse':
       return part.pads.length === 2 ? 'passive' : 'box'
     case 'chip': case 'regulator':
       return part.pads.length > 2 ? 'chip' : 'box'

@@ -19,26 +19,33 @@ import { Ticket } from './case/Ticket'
 import { Slips } from './clues/Slips'
 import { Trace } from './clues/Trace'
 import { JobSlip } from './coach/JobSlip'
-import { Intake } from './intake/Intake'
+import { Hall } from './hall/Hall'
 import { Meter } from './meter/Meter'
 import { Dossier } from './suspects/Dossier'
 import { Lineup } from './suspects/Lineup'
+import { FixSheet } from './repair/FixSheet'
 import { Close } from './ui/bits'
 import { Panels } from './ui/Panels'
 import { sound } from './ui/sound'
+import { isOwn, onBench } from './api/packs'
+import { useVersions } from './versions/versions'
+import { Beads } from './versions/Beads'
+import { Tinker } from './workshop/Tinker'
 
 export function App() {
   const { s, boot, dispatch } = useGame()
   useKeys()
   useIdleTap()
   useTab()
+  useVersions()
   return (
     <div className={css.app} data-scene={s.scene}>
       <Defs />
       <Mat />
       {s.scene === 'intake' && s.link === 'loading' && <p className={css.wait}>Bringing the boards in</p>}
-      {s.scene === 'intake' && s.boards.length > 0 && s.link === 'ok' && <Intake />}
+      {s.scene === 'intake' && s.boards.length > 0 && s.link === 'ok' && <Hall />}
       {s.scene === 'case' && s.board && s.file && <Bench />}
+      {s.scene === 'break' && s.board && <Tinker key={s.board.id} board={s.board} />}
       {s.link !== 'down' && <Panels />}
       <Rail />
       {s.notice && <Notice key={s.notice.id} />}
@@ -77,7 +84,7 @@ function Bench() {
     window.addEventListener('resize', measure)
     return () => { watch.disconnect(); window.removeEventListener('resize', measure) }
   }, [])
-  const covered = s.ending === 'docket' || s.ending === 'file' || s.ending === 'quiet'
+  const covered = s.ending === 'docket' || s.ending === 'fix' || s.ending === 'file' || s.ending === 'quiet'
   const power = s.ending === 'power'
   return (
     <>
@@ -88,7 +95,7 @@ function Bench() {
         <div className={css.grid}>
           <div className={css.left}><Ticket /><Lineup /></div>
           <div className={css.job}><JobSlip /></div>
-          <div className={css.well} ref={well} />
+          <div className={css.well} ref={well}><Beads /></div>
           <div className={css.slips}><Slips /></div>
           <div className={css.right}><Meter /><Supply /></div>
           <Tabs />
@@ -100,6 +107,7 @@ function Bench() {
         <Tips />
       </div>
       {s.ending === 'docket' && <Docket />}
+      {s.ending === 'fix' && file.fix && <FixSheet />}
       {power && <button className={css.skip} onClick={() => dispatch({ type: 'ending', ending: 'file' })}>Skip to the case file</button>}
       {s.ending === 'quiet' && <Quiet />}
       {s.ending === 'file' && <CaseFile />}
@@ -146,13 +154,13 @@ function useKeys() {
   useLayoutEffect(() => { now.current = game })
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
-      const { s, dispatch, primary, undo, leave, decide } = now.current
+      const { s, dispatch, primary, undo, leave, decide, swap } = now.current
       const at = e.target as HTMLElement
       if (e.metaKey || e.ctrlKey || e.altKey) return
       if (e.key === 'Escape') {
         if (s.panel) return dispatch({ type: 'panel', panel: null })
         if (s.suspect) return dispatch({ type: 'suspect', key: null })
-        if (s.ending === 'docket' || s.ending === 'file') return dispatch({ type: 'ending', ending: null })
+        if (s.ending === 'docket' || s.ending === 'file' || s.ending === 'fix') return dispatch({ type: 'ending', ending: null })
         if (s.loupe) return dispatch({ type: 'loupe', on: false })
         if (s.clue) return dispatch({ type: 'clue', id: null })
         return
@@ -164,7 +172,8 @@ function useKeys() {
         e.preventDefault()
         if (s.ending === 'power') return dispatch({ type: 'ending', ending: 'file' })
         if (s.ending === 'file') return leave()
-        if (s.ending === 'docket') return void decide(s.file!.verdict.state === 'solved')
+        if (s.ending === 'docket') return void (s.file!.verdict.state === 'solved' ? swap(s.file!.verdict.part!) : decide(false))
+        if (s.ending === 'fix') return // the sheet has its own buttons
         if (s.suspect) dispatch({ type: 'suspect', key: null })
         return primary()
       }
@@ -214,7 +223,7 @@ function useIdleTap() {
 
 /** The tab shows the leading suspect; its LED lights once a case is solved. The address keeps the case, so a reload resumes it. */
 function useTab() {
-  const { s, dispatch } = useGame()
+  const { s, dispatch, play } = useGame()
   const [asked, setAsked] = useState(false)
   const top = s.file?.suspects[0]
   const lit = !!s.file?.outcome?.correct && s.ending !== 'power'
@@ -224,18 +233,20 @@ function useTab() {
   }, [s.file, top, lit])
   const { file, views } = s
   useEffect(() => {
-    if (file) history.replaceState(null, '', `#case=${file.id}`)
+    if (file) history.replaceState(null, '', `#case=${file.id}${isOwn(file.board) ? `&board=${file.board}` : ''}`)
     else if (asked) history.replaceState(null, '', location.pathname)
   }, [file, asked])
   useEffect(() => {
     if (asked || s.link !== 'ok' || !Object.keys(views).length) return
-    const id = /^#case=([\w-]+)$/.exec(location.hash)?.[1]
+    const [, kind, id, own] = /^#(case|play)=([\w-]+)(?:&board=(own-\w+))?$/.exec(location.hash) ?? []
     setAsked(true)
     if (!id) return
+    if (kind === 'play') return void play(id)
+    onBench(own ?? null)
     api.get(id).then(async (found) => {
       const board = views[found.board] ?? (await api.board(found.board))
       dispatch({ type: 'opening', board })
       dispatch({ type: 'opened', file: found, tips: false, from: null })
     }, () => dispatch({ type: 'notice', text: 'That case is no longer on the bench. Open a new one.' }))
-  }, [asked, s.link, views, dispatch])
+  }, [asked, s.link, views, dispatch, play])
 }

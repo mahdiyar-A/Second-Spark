@@ -16,7 +16,7 @@ export function Figure({ kind, value, name, ghost }: { kind: PartKind; value: st
 /** Where the legs come out, so the long legs line up with each body. */
 export const LEGS: Record<PartKind | 'unknown', number[]> = {
   chip: [6, 14, 22, 30, 38], regulator: [11, 22, 33], resistor: [9, 35], capacitor: [12, 32], led: [16, 28],
-  connector: [10, 34], switch: [9, 35], crystal: [15, 29], ferrite: [9, 35], other: [12, 32], unknown: [],
+  connector: [10, 34], switch: [9, 35], crystal: [15, 29], ferrite: [9, 35], diode: [9, 35], fuse: [9, 35], other: [12, 32], unknown: [],
 }
 
 const Ink = '#14212a'
@@ -55,6 +55,22 @@ function Body({ kind, value, name }: { kind: PartKind; value: string; name: stri
           <rect x="2" y="16" width="40" height="28" rx="1.5" fill="url(#tin)" stroke="#5b676c" />
           <rect x="9" y="15" width="26" height="30" fill="url(#ceramic)" stroke={Ink} /><path d="M9 17h26" stroke="#83898f" strokeWidth="1.6" />
           <text x="22" y="34" fontSize="11" textAnchor="middle" fill="#f0f2ee" className="laser">{marking('resistor', value)}</text>
+        </g>
+      )
+    case 'diode':
+      return (
+        <g>
+          <rect x="1" y="26" width="42" height="12" rx="1.5" fill="url(#tin)" stroke="#5b676c" />
+          <rect x="6" y="14" width="32" height="30" rx="2" fill="url(#epoxy)" stroke={Ink} /><path d="M12 14v30" stroke="#dfe5e4" strokeWidth="4" />
+          <path d="M31 21v14L20 28zM20 21v14M31 28h4M16.5 28h3.5" fill="none" stroke="#c9d2d4" strokeWidth="1.7" strokeLinejoin="round" />
+        </g>
+      )
+    case 'fuse':
+      return (
+        <g>
+          <rect x="2" y="16" width="40" height="28" rx="1.5" fill="url(#tin)" stroke="#5b676c" />
+          <rect x="9" y="15" width="26" height="30" fill="#2f6b4a" stroke={Ink} /><path d="M9 17h26" stroke="#7fb394" strokeWidth="1.6" />
+          <path d="M12 31c3.5-8 7-8 10 0s6.5 8 10 0" fill="none" stroke="#e8f2ea" strokeWidth="2" strokeLinecap="round" />
         </g>
       )
     case 'capacitor':

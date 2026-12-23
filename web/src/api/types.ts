@@ -1,8 +1,8 @@
 export type Mask = 'green' | 'blue' | 'black'
-export type Side = 'front' | 'back' | 'both'
+export type Side = 'front' | 'back' | 'both' | 'inner'
 export type PartKind =
   | 'resistor' | 'capacitor' | 'led' | 'regulator' | 'chip'
-  | 'connector' | 'switch' | 'crystal' | 'ferrite' | 'other'
+  | 'connector' | 'switch' | 'crystal' | 'ferrite' | 'diode' | 'fuse' | 'other'
 export type TestType = 'voltage' | 'resistance' | 'continuity' | 'diode' | 'visual' | 'heat' | 'lift'
 export type Mode = 'practice' | 'repair'
 export type Lead = 'red' | 'black'
@@ -61,6 +61,7 @@ export interface CaseView {
   opened_at: string; closed_at: string | null; complaint: string; symptoms: Symptom[]
   clues: Clue[]; suspects: Suspect[]; next: Test[]; tests: Test[]; verdict: Verdict; coach: Coach
   safety: { confirmed: boolean; warnings: string[] }; outcome: Outcome | null
+  fix: Fix | null; planted: boolean
 }
 export interface ClosedCase {
   id: string; board: string; board_name: string; mode: Mode; simulated: boolean
@@ -72,3 +73,53 @@ export type Parsed =
   | { ok: false; problem: string }
 export interface Challenge { blocked: boolean; violations: { span: string; rule: string; reason: string }[] }
 export interface NewCase { board: string; mode: Mode; symptoms?: string[]; text?: string }
+
+/* Swapping a part and measuring again */
+export interface WorkCard { part: string; action: string; spare: string; tools: string[]; steps: string[]; caution: string }
+export interface Retest {
+  test_id: string; label: string; how: string; unit: string; before: string; after: string | null; healthy: string
+  ok: boolean | null; input: 'number' | 'choice'; choices: { value: string; label: string }[]
+  powered: boolean; points: TestPoint[]; type: TestType
+}
+export interface Fix { part: string; card: WorkCard; rows: Retest[]; result: 'waiting' | 'works' | 'mixed' | 'still_bad' }
+
+/* Breaking a board on purpose */
+export interface Breakable { part: string; kind: PartKind; modes: { mode: string; label: string }[] }
+export interface BrokenReading {
+  test_id: string; type: TestType; label: string; healthy: string; before: string; after: string
+  ok: boolean; changed: boolean; points: TestPoint[]
+}
+export interface Broken {
+  part: string; mode: string; label: string; symptoms: { id: string; label: string; on: boolean }[]
+  readings: BrokenReading[]; nets: { net: string; label: string; before: number; after: number }[]
+  amps: { before: number; after: number }; lights: { part: string; before: boolean; after: boolean }[]; lesson: string
+}
+
+/* A board of one's own. The browser keeps the pack; the server only borrows it. */
+export interface Feeder { ref: string; into: string; out: string; volts: number }
+export interface BoardPlan {
+  ground: string; part: string; net: string; volts: number; regulators: Feeder[]; jobs: Record<string, string>; name: string
+}
+export interface Pack { board: Record<string, unknown>; plan: BoardPlan }
+export interface BoardRead extends Pack { view: BoardView; notes: string[]; source: string; chips: string[] }
+export interface OwnBoard { pack: Pack; view: BoardView; card: BoardCard }
+export interface BoardBuilt extends OwnBoard { suspects: number; tests: number }
+
+/* Two boards side by side. null is OL. */
+export type PairKind = 'diode' | 'ohms' | 'volts'
+export interface Pair { name: string; kind: PairKind; good: number | null; bad: number | null }
+export interface PairRow { name: string; kind: PairKind; good: string; bad: string; state: 'short' | 'open' | 'missing' | 'low' | 'high' | 'same'; note: string }
+export interface Compared { rows: PairRow[]; headline: string; next: string[] }
+
+/* Talking things over */
+export interface Interview { case: CaseView; text: string; source: string; symptom: string | null; clue: boolean; blocked: Coach['blocked'] }
+export interface Theory {
+  part: string | null; mode: string | null; label: string; p: number; state: 'fits' | 'shaky' | 'contradicted' | 'unread'; problem: string
+  fits: { clue_id: string; label: string; display: string; expected: string; agrees: boolean }[]
+  check: { test_id: string; label: string; why: string } | null; text: string; source: string
+}
+export interface Order { case: CaseView; brief: string; source: string }
+export interface Debrief {
+  steps: { clue_id: string; label: string; gain: number; best: string; best_gain: number; grade: 'sharp' | 'fine' | 'slow' }[]
+  text: string; source: string
+}

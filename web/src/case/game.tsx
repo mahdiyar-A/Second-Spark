@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, type Dispatch, type ReactNode } from 'react'
 import { api, ApiError } from '../api/client'
-import type { CaseView, NewCase, Test, Value } from '../api/types'
+import { ownBoards, onBench } from '../api/packs'
+import type { BoardView, CaseView, NewCase, Test, Value } from '../api/types'
 import { matchTest, type Dial } from '../meter/match'
 import { setSound, sound } from '../ui/sound'
 import { still } from '../ui/motion'
@@ -16,6 +17,16 @@ export interface Game {
   dispatch: Dispatch<Action>
   boot(): Promise<void>
   open(body: NewCase, from: (() => From) | null): Promise<void>
+  /** Describe the case you want, and get one like it. */
+  order(text: string): Promise<void>
+  /** Open the case a friend hid behind a code. */
+  play(code: string): Promise<void>
+  /** Put a healthy board on the mat to break on purpose. */
+  tinker(board: BoardView): void
+  swap(part: string): Promise<void>
+  retest(testId: string, value?: Value): Promise<void>
+  /** Run a request that changes the case. Only one runs at a time, and errors are shown on the bench. */
+  once(work: () => Promise<void>): Promise<void>
   leave(): void
   primary(): void
   begin(test: Test): void
@@ -82,6 +93,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     try {
       const boards = await api.boards()
       dispatch({ type: 'boards', boards })
+      dispatch({ type: 'own', boards: await ownBoards() })
       await Promise.all(boards.map(async (b) => {
         if (!now.current.views[b.id]) dispatch({ type: 'view', view: await api.board(b.id) })
       }))
@@ -94,7 +106,45 @@ export function GameProvider({ children }: { children: ReactNode }) {
   useEffect(() => { void boot() }, [boot])
   useEffect(() => { setSound(s.sound) }, [s.sound])
 
+  const show = useCallback(async (file: CaseView, brief = '') => {
+    onBench(file.board)
+    const board = now.current.views[file.board] ?? (await api.board(file.board))
+    dispatch({ type: 'opening', board })
+    dispatch({ type: 'opened', file, tips: !seenTips(), from: null, brief })
+    askCoach(file, 'next')
+  }, [askCoach])
+
+  const order = useCallback((text: string) => once(async () => {
+    const got = await api.order(text)
+    await show(got.case, got.brief)
+  }), [once, show])
+
+  const play = useCallback((code: string) => once(async () => show(await api.openPlant(code), 'A friend broke this board for you. Find out how.')), [once, show])
+
+  const tinker = useCallback((board: BoardView) => {
+    onBench(board.id)
+    dispatch({ type: 'break', board })
+  }, [])
+
+  const swap = useCallback((part: string) => once(async () => {
+    const { file } = now.current
+    if (!file || file.closed_at) return
+    const next = await api.fix(file.id, part)
+    sound.click()
+    dispatch({ type: 'swapped', file: next })
+  }), [once])
+
+  const retest = useCallback((testId: string, value?: Value) => once(async () => {
+    const { file } = now.current
+    if (!file) return
+    const [next] = await Promise.all([api.retest(file.id, testId, value), wait(520)])
+    const row = next.fix?.rows.find((r) => r.test_id === testId)
+    sound.print()
+    dispatch({ type: 'update', file: next, live: row ? `${row.label}: was ${row.before}, now ${row.after}.` : undefined })
+  }), [once])
+
   const open = useCallback((body: NewCase, from: (() => From) | null) => once(async () => {
+    onBench(body.board)
     const board = now.current.views[body.board] ?? (await api.board(body.board))
     dispatch({ type: 'opening', board })
     try {
@@ -210,6 +260,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       case 'probe': return begin(move.test!)
       case 'keep': return void (reading && log(reading.test_id, reading.value))
       case 'verdict': return dispatch({ type: 'ending', ending: 'docket' })
+      case 'retest': return dispatch({ type: 'ending', ending: 'fix' })
       case 'file': return dispatch({ type: 'ending', ending: 'file' })
     }
   }, [cover, begin, log])
@@ -220,7 +271,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const game = useMemo<Game>(() => ({
-    s, dispatch, boot, open, leave, primary, begin, landed, place, turn, log, undo, cover, decide, tellTips,
-  }), [s, boot, open, leave, primary, begin, landed, place, turn, log, undo, cover, decide, tellTips])
+    s, dispatch, boot, open, order, play, tinker, swap, retest, once, leave, primary, begin, landed, place, turn, log, undo, cover, decide, tellTips,
+  }), [s, boot, open, order, play, tinker, swap, retest, once, leave, primary, begin, landed, place, turn, log, undo, cover, decide, tellTips])
   return <Context value={game}>{children}</Context>
 }

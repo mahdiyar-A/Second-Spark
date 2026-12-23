@@ -3,7 +3,7 @@ import { isProbed } from '../meter/match'
 import { currentTest, percent, type State } from './reducer'
 
 export interface NextMove {
-  kind: 'wait' | 'cover' | 'probe' | 'enter' | 'keep' | 'verdict' | 'file' | 'none'
+  kind: 'wait' | 'cover' | 'probe' | 'enter' | 'keep' | 'verdict' | 'file' | 'retest' | 'none'
   title: string
   detail: string
   button: string | null
@@ -37,6 +37,14 @@ export function nextMove(s: State): NextMove {
       kind: 'keep', test, button: 'Keep this clue',
       title: answer(test, showReading(test, s.reading.display)),
       detail: !test ? '' : s.reading.value === null ? `OL means no path at all. A healthy board reads ${test.healthy}.` : test.input === 'choice' ? `On a healthy board: ${test.healthy}.` : `A healthy board reads ${test.healthy}.`,
+    }
+  }
+  if (file.fix && file.fix.result !== 'still_bad') {
+    const waiting = file.fix.result === 'waiting'
+    return {
+      kind: 'retest', test: null, button: waiting ? 'Measure it again' : 'See the result',
+      title: waiting ? `${file.fix.part} is swapped. Did it help?` : `The board works again with a new ${file.fix.part}.`,
+      detail: waiting ? 'Take the bad readings once more. Only the meter can say.' : 'Close the case, or keep looking around.',
     }
   }
   const v = file.verdict

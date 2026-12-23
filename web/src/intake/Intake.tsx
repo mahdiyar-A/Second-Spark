@@ -12,7 +12,7 @@ const MARGIN = 1.6 // blank millimetres BoardPicture leaves round the board
 export function Intake() {
   const { s, open, dispatch } = useGame()
   const [torn, setTorn] = useState<string | null>(null)
-  const repair = s.intake === 'repair'
+  const repair = s.desk === 'repair'
   const cards = [...s.boards].sort((a, b) => a.difficulty - b.difficulty)
   const widths = cards.map((c) => s.views[c.id]?.width ?? 40)
   const total = widths.reduce((a, b) => a + b, 0) || 122
@@ -32,7 +32,7 @@ export function Intake() {
           {cards.map((c, i) => <Bag key={c.id} card={c} view={s.views[c.id]} first={i === 0} torn={torn === c.id && s.opening} busy={s.opening} onOpen={(from) => start(c.id, from)} />)}
         </div>
       )}
-      <button className={css.other} disabled={s.opening} onClick={() => dispatch({ type: 'intake', mode: repair ? 'practice' : 'repair' })}>
+      <button className={css.other} disabled={s.opening} onClick={() => dispatch({ type: 'desk', desk: repair ? 'practice' : 'repair' })}>
         {repair ? 'Back to the practice boards' : 'I have a real board to fix'}
       </button>
     </main>

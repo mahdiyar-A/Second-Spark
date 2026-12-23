@@ -8,7 +8,7 @@ import css from './Docket.module.css'
 
 /** The verdict slides in as a docket: the finding, what supports it, who was ruled out, and the player's decision. */
 export function Docket() {
-  const { s, dispatch, decide } = useGame()
+  const { s, dispatch, decide, swap } = useGame()
   const [refusing, setRefusing] = useState(false)
   const [note, setNote] = useState('')
   const box = useRef<HTMLElement>(null)
@@ -29,7 +29,7 @@ export function Docket() {
           if (e.key !== 'Enter' || refusing || (e.target as Element).closest('button, textarea')) return
           e.preventDefault()
           e.stopPropagation()
-          void decide(solved)
+          void (solved ? swap(v.part!) : decide(false))
         }}>
         <Tape at="left" /><Tape at="right" />
         <Close onClick={back} label="Back to the bench" />
@@ -64,7 +64,8 @@ export function Docket() {
           </div>
         ) : solved ? (
           <div className={css.acts}>
-            <button className={css.main} onClick={() => void decide(true)}>{file.simulated ? 'Confirm and power it up' : 'Confirm this verdict'}<Key>Enter</Key></button>
+            <button className={css.main} onClick={() => void swap(v.part!)}>Swap {v.part} and measure again<Key>Enter</Key></button>
+            <button className={css.plain} onClick={() => void decide(true)}>Confirm without a swap</button>
             <button className={css.plain} onClick={() => setRefusing(true)}>I disagree</button>
           </div>
         ) : (

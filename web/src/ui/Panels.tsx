@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from 'react'
+import { useMemo, useState, type FormEvent, type ReactElement } from 'react'
 import { api, ApiError } from '../api/client'
 import type { Challenge } from '../api/types'
 import { camera } from '../board/camera'
@@ -6,26 +6,11 @@ import { centre } from '../board/geometry'
 import { setHover } from '../board/hover'
 import { useGame } from '../case/game'
 import { currentTest, keyOf } from '../case/reducer'
-import { Close, Key, Tape } from './bits'
+import { AskSheet, OwnerSheet, TheorySheet } from '../partner/sheets'
+import { VersionsSheet } from '../versions/VersionsSheet'
+import { Key } from './bits'
+import { Sheet } from './Sheet'
 import css from './Panels.module.css'
-
-function Sheet({ title, children, kind }: { title: string; children: ReactNode; kind: string }) {
-  const { dispatch } = useGame()
-  const box = useRef<HTMLElement>(null)
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null
-    if (!box.current?.contains(document.activeElement)) box.current?.focus({ preventScroll: true })
-    return () => { if (before?.isConnected) before.focus({ preventScroll: true }) }
-  }, [])
-  return (
-    <section ref={box} className={css.sheet} data-kind={kind} role="dialog" aria-label={title} tabIndex={-1}>
-      <Tape at="top" />
-      <Close onClick={() => dispatch({ type: 'panel', panel: null })} label="Put this away" />
-      <h2>{title}</h2>
-      {children}
-    </section>
-  )
-}
 
 function Search() {
   const { s, dispatch } = useGame()
@@ -200,6 +185,10 @@ export function Panels() {
     case 'search': return s.board ? <Search /> : null
     case 'tests': return s.file ? <Tests /> : null
     case 'fool': return s.file ? <Fool /> : null
+    case 'owner': return s.file ? <OwnerSheet /> : null
+    case 'ask': return s.file ? <AskSheet /> : null
+    case 'theory': return s.file ? <TheorySheet /> : null
+    case 'versions': return s.file ? <VersionsSheet /> : null
     case 'help': return <Help />
     case 'shelf': return <Shelf />
     default: return null
