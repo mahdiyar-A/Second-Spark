@@ -12,5 +12,6 @@
 .pads button[data-lead='black'] { background: var(--probe-black); }
 .open { width: 100%; min-height: 34px; border: 1.5px solid var(--ink); border-radius: 3px; background: none; font: 600 14px var(--text); color: inherit; cursor: pointer; }
 .open:hover { background: #14212a18; }
+.swap { width: 100%; min-height: 32px; margin-top: 5px; border: 0; background: none; font: 600 14.5px var(--text); color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 @keyframes drop { from { transform: translateY(-14px) rotate(-3deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .tag { animation: none; } }

@@ -20,7 +20,7 @@ export interface Game {
   /** Describe the case you want, and get one like it. */
   order(text: string): Promise<void>
   /** Open the case a friend hid behind a code. */
-  play(code: string): Promise<void>
+  play(code: string, brief?: string): Promise<void>
   /** Put a healthy board on the mat to break on purpose. */
   tinker(board: BoardView): void
   swap(part: string): Promise<void>
@@ -119,7 +119,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     await show(got.case, got.brief)
   }), [once, show])
 
-  const play = useCallback((code: string) => once(async () => show(await api.openPlant(code), 'A friend broke this board for you. Find out how.')), [once, show])
+  const play = useCallback((code: string, brief = 'A friend broke this board for you. Find out how.') => once(async () => show(await api.openPlant(code), brief)), [once, show])
 
   const tinker = useCallback((board: BoardView) => {
     onBench(board.id)

@@ -3,5 +3,10 @@
 .no { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 1px; font: 500 14px/1.4 var(--text); }
 .no b { font: 600 12.5px/1.6 var(--mono); font-stretch: 78%; }
 .say { margin: 0; font: 400 17px/1.22 var(--hand); color: #1d3a6e; }
+.brief { margin: 5px 0 0; padding: 4px 10px 5px; background: #f7f9f6; border-left: 5px solid var(--copper); font-size: 14.5px; line-height: 1.3; }
+.ask { display: flex; align-items: center; gap: 7px; min-height: 28px; margin: 2px 0 -4px auto; padding: 0 2px; border: 0; background: none; color: var(--ink); font: 600 14.5px var(--text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: pointer; }
+.ask:hover { text-decoration-thickness: 2px; }
+.ask svg { width: 19px; height: 17px; fill: #f7f0dc; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
 @media (max-width: 960px) { .ticket { padding: 6px 12px 6px 36px; } .say { font-size: 16px; } }
 @media (max-width: 600px) { .no { font-size: 13px; } .say { font-size: 15px; line-height: 1.15; } .ticket[data-worn] .say { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+@media (max-width: 960px) { .ticket { padding-right: 62px; } .ask { position: absolute; right: 8px; top: 50%; width: 44px; height: 44px; margin: -22px 0 0; justify-content: center; } .ask span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .ask svg { width: 26px; height: 24px; } .brief { font-size: 13.5px; } }

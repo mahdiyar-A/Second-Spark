@@ -10,7 +10,7 @@ import css from './PartTag.module.css'
 
 /** The label tied to a part when you pick it up: what it does, and its pads as places to put a probe. */
 export function PartTag({ board, name, onClose }: { board: BoardView; name: string; onClose: () => void }) {
-  const { s, dispatch, place } = useGame()
+  const { s, dispatch, place, swap } = useGame()
   const box = useRef<HTMLDivElement>(null)
   const part = board.parts.find((p) => p.ref === name)!
   const [x, y] = centre(part)
@@ -32,8 +32,8 @@ export function PartTag({ board, name, onClose }: { board: BoardView; name: stri
         {part.job && <p>{part.job}</p>}
         {s.file?.mode === 'practice' && !s.file.closed_at && pads.length > 0 && (
           <ul className={css.pads}>
-            {pads.map((p) => (
-              <li key={p.number} onPointerEnter={() => setHover({ net: p.net })} onPointerLeave={() => setHover({ net: null })}>
+            {pads.map((p, i) => (
+              <li key={i} onPointerEnter={() => setHover({ net: p.net })} onPointerLeave={() => setHover({ net: null })}>
                 <span><b>{p.number}</b> {label(p.net)}</span>
                 <button data-lead="red" onClick={() => place('red', { part: part.ref, pad: p.number })} aria-label={`Red probe on ${part.ref} pad ${p.number}, ${label(p.net)}`}>Red</button>
                 <button data-lead="black" onClick={() => place('black', { part: part.ref, pad: p.number })} aria-label={`Black probe on ${part.ref} pad ${p.number}, ${label(p.net)}`}>Black</button>
@@ -42,6 +42,7 @@ export function PartTag({ board, name, onClose }: { board: BoardView; name: stri
           </ul>
         )}
         {known && <button className={css.open} onClick={() => { onClose(); dispatch({ type: 'suspect', key: keyOf(name) }) }}>See the case against {part.ref}</button>}
+        {known && !s.file?.closed_at && s.step === 'ready' && <button className={css.swap} onClick={() => { onClose(); void swap(name) }}>Swap {part.ref} and see</button>}
       </div>
     </Pin>
   )

@@ -1,0 +1,17 @@
+/* Paper, buttons and fields shared by the desks of the hall. */
+.paper { position: relative; padding: 18px 24px 16px; background: var(--slip); color: var(--ink); border-radius: 2px; box-shadow: 0 2px 0 #b9c4c6, 0 12px 24px #14212a59; }
+.paper h2 { margin: 0 0 6px; font: 700 20px/1.2 var(--text); }
+.paper p { margin: 0 0 8px; font-size: 16px; line-height: 1.38; }
+.go { min-height: 46px; padding: 0 22px; border: 0; border-radius: 7px; background: linear-gradient(#ffcb5c, #f4ae1f); color: var(--ink); font: 700 17px/1.15 var(--text); cursor: pointer; box-shadow: 0 4px 0 #a86d08, inset 0 1px 0 #ffe7ae; }
+.go:hover { background: #ffd67d; } .go:active { transform: translateY(2px); box-shadow: 0 2px 0 #a86d08; }
+.go:disabled { background: #cfd6d4; box-shadow: 0 4px 0 #8d9a9e; color: #40535c; cursor: default; }
+.plain { min-height: 40px; padding: 0 15px; border: 1.5px solid var(--ink); border-radius: 5px; background: #ffffffb0; color: var(--ink); font: 600 16px/1.15 var(--text); cursor: pointer; }
+.plain:hover { background: #dfe8ea; }
+.plain:disabled { opacity: 0.6; cursor: default; }
+.link { min-height: 32px; padding: 0; border: 0; background: none; color: #1c4a8a; font: 600 15.5px/1.2 var(--text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.link:hover { color: var(--ink); }
+.field { height: 38px; min-width: 0; padding: 0 8px; border: 1.5px solid #40535c; border-radius: 3px; background: #fff; color: var(--ink); font: 500 16px var(--text); }
+.field[aria-invalid='true'] { border-color: #9b2010; background: #fff0ec; }
+.bad { font-weight: 600; color: #9b2010; }
+.note { font-size: 14.5px !important; color: #33464f; }
+@media (max-width: 960px) { .paper { padding: 18px 14px 14px; } .field { height: 44px; } .plain { min-height: 44px; } .link { min-height: 44px; } }

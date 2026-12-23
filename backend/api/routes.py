@@ -58,9 +58,12 @@ def predictions(board_id: str) -> Predictions:
     return built_in(board_id)
 
 
+model_of = lru_cache(load_model)  # drawing a board needs no predictions, and they take longer
+
+
 @lru_cache
 def built_in(board_id: str) -> Predictions:
-    pred = Predictions(load_model(board_id))
+    pred = Predictions(model_of(board_id))
     _ = pred.outcomes  # work it out once, up front
     return pred
 
@@ -76,12 +79,17 @@ Store = Annotated[CaseStore | SealedStore, Depends(store)]
 
 
 def geometry(board_id: str) -> dict:
-    return views.board_view(predictions(board_id).model)
+    own = board_id.startswith(PREFIX)
+    return views.board_view(predictions(board_id).model if own else model_of(board_id))
+
+
+def known(board_id: str) -> None:
+    if not board_id.startswith(PREFIX) and board_id not in board_ids():
+        raise HTTPException(404, "There is no board with that name.")
 
 
 def board(board_id: str) -> Predictions:
-    if not board_id.startswith(PREFIX) and board_id not in board_ids():
-        raise HTTPException(404, "There is no board with that name.")
+    known(board_id)
     return predictions(board_id)
 
 
@@ -132,7 +140,7 @@ def fetch(db: CaseStore, case_id: str, open_only: bool = False) -> dict:
 
 def engine_case(body: dict) -> Case:
     clues = tuple(Clue(c["test_id"], OL if c["value"] is None else c["value"]) for c in body["clues"])
-    return Case(tuple(body["symptoms"]), clues, body.get("hints", {}))
+    return Case(tuple(body["symptoms"]), clues, body.get("hints", {}), tuple(body.get("swapped", ())))
 
 
 def render(row: dict, moment: str = "next") -> dict:
@@ -180,13 +188,13 @@ def check_value(test: Test, value: float | str | None) -> Value:
 
 @api.get("/boards")
 def list_boards() -> list[dict]:
-    found = [views.board_summary(predictions(b).model) for b in board_ids()]
+    found = [views.board_summary(model_of(b)) for b in board_ids()]
     return sorted(found, key=lambda b: b["difficulty"])
 
 
 @api.get("/boards/{board_id}")
 def get_board(board_id: str) -> dict:
-    board(board_id)
+    known(board_id)
     return geometry(board_id)
 
 

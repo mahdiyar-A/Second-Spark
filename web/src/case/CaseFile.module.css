@@ -17,8 +17,16 @@
 .cols ol { list-style: none; margin: 0; padding: 0; }
 .cols li { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 4px 0; border-bottom: 1px dashed #7f9199; font-size: 15px; line-height: 1.25; }
 .cols li b { font: 700 13.5px/1.4 var(--mono); font-stretch: 78%; }
-.cols li i { grid-column: 1 / -1; font-style: normal; font-size: 13px; color: #14573f; }
+.cols li i { align-self: center; font-style: normal; font-size: 13px; color: #14573f; }
 .cols li[data-bad] i { color: #9b2010; }
+.cols li em { justify-self: end; padding: 0 7px 1px; border: 1.5px solid; border-radius: 2px; font: 700 12.5px/1.35 var(--text); font-style: normal; color: #40535c; transform: rotate(-1.5deg); }
+.cols li em[data-grade='sharp'] { color: #14573f; } .cols li em[data-grade='slow'] { color: #8a4b00; }
+.cols li small { grid-column: 1 / -1; font-size: 13.5px; line-height: 1.3; color: #40535c; }
+.sheet .swap { margin-top: 14px; }
+.before { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.25; }
+.before th { padding: 3px 0; text-align: left; font: 600 13px var(--text); color: #40535c; }
+.before td { padding: 3px 0; border-top: 1px dashed #7f9199; } .before td + td, .before th + th { padding-left: 12px; white-space: nowrap; }
+.before td + td { font: 700 13.5px/1.4 var(--mono); font-stretch: 78%; } .before td:nth-child(2) { color: #9b2010; } .before td:nth-child(3) { color: #14573f; } .before tr[data-bad] td:nth-child(3) { color: #9b2010; }
 .lesson { margin-top: 14px; }
 .lesson p { margin: 6px 0 0; font-size: 16.5px; line-height: 1.42; max-width: 68ch; }
 .lesson small { font-size: 13px; color: #40535c; }

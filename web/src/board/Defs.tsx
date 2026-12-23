@@ -8,7 +8,7 @@ export function Defs() {
     </linearGradient>
   )
   return (
-    <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
+    <svg data-defs width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
       <defs>
         {metal('hasl', '#f2f5f4', '#cbd2d3', '#9ea8ab')}
         {metal('tin', '#fafcfb', '#c3cbcd', '#879296')}

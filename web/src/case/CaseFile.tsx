@@ -1,9 +1,25 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { api } from '../api/client'
+import type { Debrief } from '../api/types'
+import { writtenBy } from '../partner/talk'
 import { useGame } from './game'
 import { Close, Key, Plain } from '../ui/bits'
 import { BoardPicture } from '../board/BoardArt'
 import { clueReading } from '../clues/Slips'
 import css from './CaseFile.module.css'
+
+/** How well each reading was chosen, once the case is closed. The file is complete without it. */
+function useDebrief(id: string) {
+  const [got, setGot] = useState<{ id: string; look: Debrief } | null>(null)
+  useEffect(() => {
+    let here = true
+    api.debrief(id).then((look) => { if (here) setGot({ id, look }) }, () => undefined)
+    return () => { here = false }
+  }, [id])
+  return got?.id === id ? got.look : null
+}
+
+const GRADES = { sharp: 'Sharp', fine: 'Fine', slow: 'Slow' }
 
 /** One printable sheet with the whole case on it. */
 export function CaseFile() {
@@ -13,6 +29,7 @@ export function CaseFile() {
   const board = s.board!
   const end = file.outcome!
   useEffect(() => { box.current?.focus({ preventScroll: true }) }, [])
+  const look = useDebrief(file.id)
   const truth = end.truth
   const headline = end.correct
     ? `${truth?.label ?? file.verdict.label}. You found it.`
@@ -27,7 +44,7 @@ export function CaseFile() {
   const better = !end.correct && truth ? file.next[0] ?? file.tests[0] : undefined
   const plan = end.planner_tests
   const pace = plan === null ? null : end.tests_used < plan ? `${plan - end.tests_used} fewer than the bench planner needed.` : end.tests_used === plan ? 'The same number the bench planner needed.' : `The bench planner did it in ${plan}.`
-  const coach = s.coach && s.coach.text !== end.lesson ? s.coach : null
+  const coach = !look && s.coach && s.coach.text !== end.lesson ? s.coach : null
   return (
     <div className={css.wrap} data-quiet={!(end.correct || unknowable) || undefined}>
       <article ref={box} className={css.sheet} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Case file" data-print>
@@ -47,18 +64,45 @@ export function CaseFile() {
           <div>
             <h3>Readings taken: {end.tests_used}</h3>
             {pace && <p className={css.pace}>{pace}</p>}
-            <ol>{file.clues.map((c) => <li key={c.id} data-bad={!c.ok || undefined}><span>{c.label}</span><b>{clueReading(c)}</b><i>{c.ok ? 'healthy' : `healthy: ${c.healthy}`}</i></li>)}</ol>
+            <ol>
+              {file.clues.map((c) => {
+                const step = look?.steps.find((q) => q.clue_id === c.id)
+                return (
+                  <li key={c.id} data-bad={!c.ok || undefined}>
+                    <span>{c.label}</span><b>{clueReading(c)}</b>
+                    <i>{c.ok ? 'healthy' : `healthy: ${c.healthy}`}</i>
+                    {step && <em data-grade={step.grade}>{GRADES[step.grade]}</em>}
+                    {step && step.grade !== 'sharp' && step.best !== step.label && <small>Better at that moment: {step.best}</small>}
+                  </li>
+                )
+              })}
+            </ol>
             {!file.clues.length && <p>None were taken.</p>}
+            {file.fix && (
+              <>
+                <h3 className={css.swap}>{file.fix.part} was swapped, then measured again</h3>
+                <table className={css.before}>
+                  <thead><tr><th>Reading</th><th>Before</th><th>After</th></tr></thead>
+                  <tbody>{file.fix.rows.map((r) => <tr key={r.test_id} data-bad={r.ok === false || undefined}><td>{r.label}</td><td>{clueReading({ display: r.before })}</td><td>{r.after === null ? 'not measured' : clueReading({ display: r.after })}</td></tr>)}</tbody>
+                </table>
+              </>
+            )}
           </div>
         </div>
         <section className={css.lesson}>
           <h3>What this one teaches</h3>
           <p><Plain text={end.lesson} /></p>
-          {coach && <p>{coach.text} <small>({coach.source === 'rule-based' ? 'written by fixed rules' : `written by ${coach.source}, then checked`})</small></p>}
+          {coach && <p>{coach.text} <small>({writtenBy(coach.source)})</small></p>}
           {unknowable && <p>No meter reading on this bench can show this fault. Leaving the case open was the right call.</p>}
           {told && !unknowable && <p>None of the readings above touched {truth?.part ?? 'the real cause'} directly.</p>}
           {better && !unknowable && !passed && <p>The next useful test would have been: <b>{better.label}</b></p>}
         </section>
+        {look?.text && (
+          <section className={css.lesson}>
+            <h3>Looking back at your choices</h3>
+            <p>{look.text} <small>({writtenBy(look.source)})</small></p>
+          </section>
+        )}
         <footer>
           <button className={css.main} onClick={leave}>Next case<Key>Enter</Key></button>
           <button className={css.plain} onClick={() => print()}>Print this sheet</button>

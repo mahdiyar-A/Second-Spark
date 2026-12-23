@@ -84,6 +84,9 @@ def retest(case_id: str, again: Again, db: Store) -> dict:
         else:
             value = routes.check_value(routes.pick_test({**body, "safe": True}, again.test_id), again.value)
         body["fix"]["after"][again.test_id] = views.plain(value)
+        part = body["fix"]["part"]
+        if again.test_id == repair.COMPLAINT and value == "no" and part not in body.get("swapped", []):
+            body["swapped"] = [*body.get("swapped", []), part]
         db.save(row)
     return routes.render(row)
 

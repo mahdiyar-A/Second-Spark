@@ -55,6 +55,7 @@ def test_the_right_swap_works_and_the_wrong_one_does_not(client):
     assert case["verdict"]["part"] == "C2" and case["planted"]
     wrong = swap(client, case, "R1")
     assert wrong["fix"]["result"] == "still_bad" and wrong["fix"]["rows"][-1]["after"] == "No"
+    assert next(q["p"] for q in wrong["suspects"] if q["part"] == "R1") < 0.01
     right = swap(client, wrong, "C2")
     assert right["fix"]["result"] == "works" and all(r["ok"] for r in right["fix"]["rows"])
     assert right["fix"]["card"]["steps"] and right["fix"]["card"]["spare"].startswith("1uF")

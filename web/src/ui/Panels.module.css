@@ -1,5 +1,8 @@
 .sheet { position: absolute; z-index: 9; left: 50%; bottom: calc(var(--rail) + 18px); width: min(450px, calc(100% - 20px)); margin-left: max(-225px, calc(-50vw + 10px)); max-height: calc(100dvh - var(--rail) - 60px); overflow: auto; padding: 18px 20px 16px; background: var(--slip); color: var(--ink); border-radius: 2px; box-shadow: 0 2px 0 #b9c4c6, 0 18px 40px #0a141a99; animation: up 0.28s cubic-bezier(0.2, 1, 0.3, 1); }
 .sheet[data-kind='shelf'] { background: linear-gradient(#5c6b73, #46535a); color: #f2f5f4; width: min(720px, calc(100% - 20px)); margin-left: max(-360px, calc(-50vw + 10px)); bottom: var(--rail); border-radius: 6px 6px 0 0; }
+.sheet[data-kind='versions'] { width: min(600px, calc(100% - 20px)); margin-left: max(-300px, calc(-50vw + 10px)); }
+.sheet[data-kind='owner'], .sheet[data-kind='ask'], .sheet[data-kind='theory'] { display: flex; flex-direction: column; width: min(520px, calc(100% - 20px)); margin-left: max(-260px, calc(-50vw + 10px)); }
+.sheet[data-kind='owner'] { background: linear-gradient(100deg, #dcc190, #ecd6a8); }
 .sheet:focus { outline: none; }
 .sheet h2 { margin: 0 34px 6px 0; font: 700 21px/1.2 var(--text); }
 .sheet p { margin: 0 0 9px; font-size: 15.5px; line-height: 1.4; }

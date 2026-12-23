@@ -10,7 +10,7 @@ import css from './Dossier.module.css'
 const strength = (bits: number) => (Math.abs(bits) >= 2.5 ? 'strongly' : Math.abs(bits) >= 0.8 ? 'clearly' : 'slightly')
 
 export function Dossier() {
-  const { s, dispatch } = useGame()
+  const { s, dispatch, swap } = useGame()
   const box = useRef<HTMLElement>(null)
   const file = s.file!
   const q = file.suspects.find((x) => keyOf(x.part) === s.suspect)
@@ -41,6 +41,12 @@ export function Dossier() {
         <div className={css.modes}>
           <h3>How it could have failed</h3>
           <ul>{q.modes.slice(0, 4).map((m) => <li key={m.mode}><span>{m.label}</span><i style={{ width: `${Math.max(2, m.p * 100)}%` }} /><b>{percent(m.p)}</b></li>)}</ul>
+        </div>
+      )}
+      {q.part && !file.closed_at && s.step === 'ready' && (
+        <div className={css.swap}>
+          <button onClick={() => void swap(q.part!)}>Swap {q.part} and see</button>
+          <p>{file.simulated ? 'Free here. On a real board, a wrong swap costs you a part.' : 'A wrong swap costs you a part, so be fairly sure.'}</p>
         </div>
       )}
     </aside>

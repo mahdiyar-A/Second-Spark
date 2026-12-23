@@ -108,7 +108,7 @@ export interface BoardBuilt extends OwnBoard { suspects: number; tests: number }
 /* Two boards side by side. null is OL. */
 export type PairKind = 'diode' | 'ohms' | 'volts'
 export interface Pair { name: string; kind: PairKind; good: number | null; bad: number | null }
-export interface PairRow { name: string; kind: PairKind; good: string; bad: string; state: 'short' | 'open' | 'missing' | 'low' | 'high' | 'same'; note: string }
+export interface PairRow { name: string; kind: PairKind; state: 'short' | 'open' | 'missing' | 'low' | 'high' | 'same'; note: string }
 export interface Compared { rows: PairRow[]; headline: string; next: string[] }
 
 /* Talking things over */

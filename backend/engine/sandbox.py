@@ -9,6 +9,9 @@ from .model import OL, BoardModel, Fault, Value
 SIZE = {"open": OL, "short": 0.8, "wrong": 10.0, "dead": 0.1, "through": 0.3, "stuck": 0.0}
 
 
+LIT = 0.0003  # amps: enough for an eye to notice an LED
+
+
 def choices(pred: Predictions) -> list[dict]:
     model, found = pred.model, {}
     for h in pred.hypotheses:
@@ -44,7 +47,8 @@ def compare(model: BoardModel, part: str, mode: str) -> dict:
         "fault": fault, "healthy": healthy, "broken": broken, "seen": seen,
         "nets": [(n, round(before.v(n), 3), round(after.v(n), 3)) for n in nets],
         "amps": (round(before.amps.get("supply", 0.0), 3), round(after.amps.get("supply", 0.0), 3)),
-        "lights": {r: after.amps.get(r, 0.0) > 0.0003 for r in model.facts.get("leds", {})},
+        "lights": [{"part": r, "before": before.amps.get(r, 0.0) > LIT, "after": after.amps.get(r, 0.0) > LIT}
+                   for r in model.facts.get("leds", {})],
     }  # fmt: skip
 
 

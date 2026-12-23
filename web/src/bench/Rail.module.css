@@ -10,3 +10,6 @@
 .name { margin: 0 auto; font: 700 15px var(--text); letter-spacing: 0.02em; color: #c5d1d6; text-shadow: 0 -1px 0 #12191d; white-space: nowrap; }
 @media (max-width: 1100px) { .rail kbd, .name { display: none; } .rail { justify-content: space-between; } }
 @media (max-width: 960px) { .rail { padding: 0 4px; gap: 0; } .gap { display: none; } .rail button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .rail button { min-width: 42px; height: 44px; justify-content: center; padding: 0 6px; } .rail svg { width: 21px; height: 21px; } }
+.small { display: none !important; }
+@media (max-width: 960px) { .small { display: inline-flex !important; } }
+@media (max-width: 600px) { .zoom button:not(:nth-child(2)), .rail button[data-playing] { display: none; } .rail button { min-width: 40px; } }

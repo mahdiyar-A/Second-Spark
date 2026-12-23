@@ -17,6 +17,7 @@ UNKNOWN_BELOW = 0.10
 SUPPORT_BITS = 1.0
 MIN_MEASUREMENTS = 2  # one slip of the probe must never convict a part
 REPORTED, MISREPORTED = 0.95, 0.04
+SWAPPED = 0.02  # a new part did not help: it could still be fitted badly, but look elsewhere first
 HINT_CAP = 2.0  # the most a hint from the language model can raise or lower a suspect
 
 
@@ -31,9 +32,10 @@ class Case:
     symptoms: tuple[str, ...] = ()
     clues: tuple[Clue, ...] = ()
     hints: dict[str, float] = field(default_factory=dict)
+    swapped: tuple[str, ...] = ()  # parts already replaced without curing the board
 
     def upto(self, count: int) -> Case:
-        return Case(self.symptoms, self.clues[:count], self.hints)
+        return Case(self.symptoms, self.clues[:count], self.hints, self.swapped)
 
 
 @dataclass(frozen=True)
@@ -50,6 +52,7 @@ def start(pred: Predictions, case: Case) -> np.ndarray:
     p = pred.prior.copy()
     for i, h in enumerate(pred.hypotheses):
         p[i] *= min(max(case.hints.get(h.part, 1.0), 1 / HINT_CAP), HINT_CAP)
+        p[i] *= SWAPPED if h.part in case.swapped else 1.0
     for symptom in case.symptoms:
         seen = pred.symptom_seen[symptom]
         p *= np.append(REPORTED * seen + MISREPORTED * (1 - seen), 0.4)

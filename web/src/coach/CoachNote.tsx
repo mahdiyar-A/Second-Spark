@@ -16,7 +16,11 @@ export function CoachNote() {
       <span className={css.label}>Coach</span>
       <p className={css.said}>{text} <small>{by}</small></p>
       <button className={`${css.plain} ${css.more}`} onClick={() => setOpen(text)}>Read it all</button>
-      <button className={css.plain} onClick={() => dispatch({ type: 'panel', panel: 'fool' })}>Try to fool it</button>
+      <span className={css.asks}>
+        {!s.file!.closed_at && <button className={css.plain} onClick={() => dispatch({ type: 'panel', panel: 'theory' })}>Test my theory</button>}
+        <button className={css.plain} onClick={() => dispatch({ type: 'panel', panel: 'ask' })}>Ask</button>
+        <button className={css.plain} onClick={() => dispatch({ type: 'panel', panel: 'fool' })}>Try to fool it</button>
+      </span>
       {coach.blocked.map((b) => (
         <p key={b.text} className={css.struck}><s>{b.text}</s> <em>Rejected</em> {b.reasons.join(' ')}</p>
       ))}

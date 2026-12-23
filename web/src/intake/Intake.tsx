@@ -1,84 +1,167 @@
-import { useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { BoardCard, BoardView } from '../api/types'
 import { BoardPicture } from '../board/BoardArt'
 import { useGame } from '../case/game'
 import type { From } from '../case/reducer'
-import { RepairForm } from './RepairForm'
+import { useMedia } from '../ui/motion'
+import { Tape } from '../ui/bits'
+import desk from '../hall/Desk.module.css'
+import { OrderSlip } from './OrderSlip'
 import css from './Intake.module.css'
 
 const MARGIN = 1.6 // blank millimetres BoardPicture leaves round the board
+const LEVEL = ['', 'Easy', 'Medium', 'Hard']
+const short = (name: string) => name.split(',')[0]
 
-/** The tray of boards that came in. All three are drawn at one scale, so a big board really has a big bag. */
-export function Intake() {
-  const { s, open, dispatch } = useGame()
+/** The tray of boards that came in, all at one scale, and one full ticket for the bag being looked at. */
+export function Tray({ desk: job }: { desk: 'practice' | 'break' }) {
+  const { s, open, tinker } = useGame()
   const [torn, setTorn] = useState<string | null>(null)
-  const repair = s.desk === 'repair'
-  const cards = [...s.boards].sort((a, b) => a.difficulty - b.difficulty)
-  const widths = cards.map((c) => s.views[c.id]?.width ?? 40)
-  const total = widths.reduce((a, b) => a + b, 0) || 122
-  const tallest = Math.max(...cards.map((c) => s.views[c.id]?.height ?? 40), 1)
-  const start = (id: string, from: () => From) => {
-    setTorn(id)
-    void open({ board: id, mode: 'practice' }, from)
+  const [at, setAt] = useState<string | null>(null)
+  const phone = useMedia('(max-width: 960px)')
+  const table = useRef<HTMLDivElement>(null)
+  const row = useRef<HTMLDivElement>(null)
+  const bags = useRef(new Map<string, () => From>())
+  const later = useRef(0)
+  const mine = (c: BoardCard) => s.own.includes(c.id)
+  const cards = [...s.boards].sort((a, b) => Number(mine(a)) - Number(mine(b)) || a.difficulty - b.difficulty)
+  const shown = cards.find((c) => c.id === at) ?? cards[0]
+  const sizes = cards.map((c) => sizeOf(s.views[c.id]))
+  const start = useCallback((card: BoardCard) => {
+    const view = s.views[card.id]
+    if (job === 'break') return view && tinker(view)
+    setTorn(card.id)
+    void open({ board: card.id, mode: 'practice' }, bags.current.get(card.id) ?? null)
+  }, [job, s.views, open, tinker])
+  const look = (id: string, soon = false) => {
+    clearTimeout(later.current)
+    // The pointer crosses other bags on its way to the ticket, so it has to rest on one for a moment.
+    if (soon) later.current = window.setTimeout(() => setAt(id), 110)
+    else setAt(id)
   }
+  useLayoutEffect(() => () => clearTimeout(later.current), [])
+  /** On a phone the row is swiped, and the ticket belongs to the bag in the middle. */
+  const swiped = () => {
+    if (!phone || !row.current) return
+    const box = row.current.getBoundingClientRect()
+    const far = (el: Element) => { const r = el.getBoundingClientRect(); return Math.abs(r.x + r.width / 2 - box.x - box.width / 2) }
+    const lots = [...row.current.children]
+    const near = lots.reduce((a, b) => (far(b) < far(a) ? b : a))
+    const card = cards[lots.indexOf(near)]
+    if (card) look(card.id, true)
+  }
+  const verb = job === 'break' ? 'Break this one' : shown.id === cards[0].id ? 'Start with this one' : 'Open this case'
   return (
-    <main className={css.scene} data-opening={s.opening || undefined}>
-      <header className={css.head}>
-        <h1>{repair ? 'What is on your bench?' : 'Three boards came in dead.'}</h1>
-        <p>{repair ? 'Tell the bench which board you have and what it does. It will tell you where to put the probes.' : 'Open a bag, take a few readings, and find the part that failed. No experience needed.'}</p>
-      </header>
-      {repair ? <RepairForm /> : (
-        <div className={css.tray} style={{ '--total': total, '--tall': tallest } as CSSProperties}>
-          {cards.map((c, i) => <Bag key={c.id} card={c} view={s.views[c.id]} first={i === 0} torn={torn === c.id && s.opening} busy={s.opening} onOpen={(from) => start(c.id, from)} />)}
+    <div className={css.table} ref={table} data-opening={s.opening || undefined}>
+      <div className={css.tray}>
+        <div className={css.row} ref={row} onScroll={swiped} style={{ '--total': sizes.reduce((a, z) => a + z.w + 2 * MARGIN, 0), '--tall': Math.max(...sizes.map((z) => z.h)) + 2 * MARGIN, '--n': cards.length } as CSSProperties}>
+          {cards.map((c, i) => (
+            <Bag key={c.id} card={c} view={s.views[c.id]} size={sizes[i]} first={i === 0 && job === 'practice'} own={mine(c)} job={job} busy={s.opening}
+              on={shown.id === c.id} torn={torn === c.id && s.opening} onLook={(soon) => look(c.id, soon)} onOpen={() => start(c)}
+              keep={(where) => { bags.current.set(c.id, where) }} />
+          ))}
         </div>
-      )}
-      <button className={css.other} disabled={s.opening} onClick={() => dispatch({ type: 'desk', desk: repair ? 'practice' : 'repair' })}>
-        {repair ? 'Back to the practice boards' : 'I have a real board to fix'}
-      </button>
-    </main>
+      </div>
+      <TicketString table={table} row={row} at={shown.id} />
+      <div className={css.under}>
+        <section className={css.ticket} data-level={shown.difficulty} aria-label="About this board" data-eyelet>
+          <div className={css.says}>
+            <h2>{shown.name}</h2>
+            <p className={css.words}>{mine(shown) ? 'You brought this one. Its readings are worked out from its design file.' : shown.blurb.replace(/(\d) V\b/g, '$1\u00a0V')}</p>
+            <p className={css.facts}><Bolts n={shown.difficulty} /><span>{shown.parts} parts</span>{job === 'practice' && <span>about {shown.minutes} min</span>}</p>
+          </div>
+          <button className={desk.go} disabled={s.opening} onClick={() => start(shown)}>{torn && s.opening ? 'Opening' : verb}</button>
+        </section>
+        {job === 'practice' ? <OrderSlip /> : (
+          <div className={`${desk.paper} ${css.plan}`}>
+            <Tape at="right" />
+            <ol><li>Put a healthy board on the mat.</li><li>Pick a part and choose what goes wrong with it.</li><li>See what changes, then mend it or hide the fault for a friend.</li></ol>
+          </div>
+        )}
+      </div>
+    </div>
   )
 }
 
-const LEVEL = ['', 'Easy', 'Medium', 'Hard']
+/** A very large board of one's own is drawn smaller, so the others stay easy to see. */
+function sizeOf(view?: BoardView) {
+  if (!view) return { w: 40, h: 30 }
+  const k = Math.min(1, 72 / view.width, 56 / view.height)
+  return { w: view.width * k, h: view.height * k }
+}
 
-function Bag({ card, view, first, torn, busy, onOpen }: { card: BoardCard; view?: BoardView; first: boolean; torn: boolean; busy: boolean; onOpen: (from: () => From) => void }) {
-  const art = useRef<HTMLDivElement>(null)
-  const where = () => {
-    const r = art.current!.getBoundingClientRect()
-    const [w, h] = view ? [view.width, view.height] : [40, 30]
-    const k = r.width / (w + 2 * MARGIN)
-    return { x: r.x + MARGIN * k, y: r.y + MARGIN * k, w: w * k, h: h * k }
-  }
+const Bolts = ({ n }: { n: number }) => (
+  <span className={css.level}>
+    {[1, 2, 3].map((i) => <svg key={i} viewBox="0 0 14 18" aria-hidden="true" data-on={i <= n || undefined}><path d="M8 1L2 10h4l-1 7 7-10H8z" /></svg>)}{LEVEL[n]}
+  </span>
+)
+
+/** The string that ties the full ticket to its bag. */
+function TicketString({ table, row, at }: { table: React.RefObject<HTMLDivElement | null>; row: React.RefObject<HTMLDivElement | null>; at: string }) {
+  const [d, setD] = useState('')
+  useEffect(() => {
+    const box = table.current
+    const lane = row.current
+    if (!box || !lane) return
+    const draw = () => {
+      const from = lane.querySelector('[data-on] [data-tag]')?.getBoundingClientRect()
+      const to = box.querySelector('[data-eyelet]')?.getBoundingClientRect()
+      if (!from || !to) return
+      const o = box.getBoundingClientRect()
+      const [x1, y1] = [Math.max(o.x + 20, Math.min(o.right - 20, from.x + from.width / 2)) - o.x, from.bottom - o.y - 3]
+      const [x2, y2] = [to.x + 22 - o.x, to.y + 22 - o.y]
+      const dip = Math.min(30, 9 + Math.abs(x2 - x1) * 0.02)
+      setD(`M${x1} ${y1}C${x1} ${y1 + dip} ${x1 + (x2 - x1) * 0.25} ${y1 + dip + 3} ${(x1 + x2) / 2} ${y1 + dip}S${x2 + 4} ${y2 - 24} ${x2} ${y2}`)
+    }
+    draw()
+    const watch = new ResizeObserver(draw)
+    watch.observe(box)
+    watch.observe(lane)
+    lane.addEventListener('scroll', draw)
+    return () => { watch.disconnect(); lane.removeEventListener('scroll', draw) }
+  }, [table, row, at])
   return (
-    <button className={css.lot} data-torn={torn || undefined} disabled={busy} onClick={() => onOpen(where)}
-      aria-label={`Open the ${card.name}. ${first ? 'Start with this one' : 'Open this case'}. ${LEVEL[card.difficulty]}, about ${card.minutes} minutes, ${card.parts} parts. ${card.blurb}`}>
-      <span className={css.bag} style={{ '--w': view?.width ?? 40, '--h': view?.height ?? 30 } as CSSProperties}>
+    <svg className={css.string} aria-hidden="true">
+      <path d={d} stroke="#14212a" strokeOpacity="0.35" strokeWidth="3" transform="translate(2 4)" /><path d={d} stroke="#6b4522" strokeWidth="3" /><path d={d} stroke="#e8cfa3" strokeWidth="1.3" strokeDasharray="3 2.6" />
+    </svg>
+  )
+}
+
+interface BagProps {
+  card: BoardCard; view?: BoardView; size: { w: number; h: number }; first: boolean; own: boolean; job: 'practice' | 'break'; busy: boolean; on: boolean; torn: boolean
+  onLook: (soon: boolean) => void; onOpen: () => void; keep: (where: () => From) => void
+}
+
+function Bag({ card, view, size, first, own, job, busy, on, torn, onLook, onOpen, keep }: BagProps) {
+  const art = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    keep(() => {
+      const r = art.current!.getBoundingClientRect()
+      const [w, h] = view ? [view.width, view.height] : [40, 30]
+      const k = Math.min(r.width / (w + 2 * MARGIN), r.height / (h + 2 * MARGIN))
+      return { x: r.x + (r.width - w * k) / 2, y: r.y + (r.height - h * k) / 2, w: w * k, h: h * k }
+    })
+  })
+  const about = `${LEVEL[card.difficulty]}, about ${card.minutes} minutes, ${card.parts} parts. ${card.blurb}`
+  return (
+    <button className={css.lot} data-torn={torn || undefined} data-on={on || undefined} disabled={busy} onClick={onOpen} onFocus={() => onLook(false)}
+      onPointerEnter={(e) => e.pointerType === 'mouse' && onLook(true)}
+      aria-label={job === 'break' ? `Break the ${card.name}. ${card.blurb}` : `Open the ${card.name}. ${first ? 'Start with this one' : 'Open this case'}. ${about}`}>
+      <span className={css.bag} style={{ '--w': size.w + 2 * MARGIN, '--h': size.h + 2 * MARGIN } as CSSProperties}>
         <span className={css.back} />
         <span className={css.board} ref={art}>{view && <BoardPicture board={view} />}</span>
         <span className={css.film}>
           <svg className={css.creases} viewBox="0 0 200 200" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M0 40L60 66 92 40M200 30L150 74 158 120M20 200L44 150 30 110M200 170L160 160 120 200M92 40L108 0" fill="none" stroke="#fff" strokeOpacity="0.4" vectorEffect="non-scaling-stroke" />
-            <path d="M0 43L60 69 92 43M200 33L150 77 158 123M20 203L44 153 30 113" fill="none" stroke="#14212a" strokeOpacity="0.22" vectorEffect="non-scaling-stroke" />
+            <path d="M0 40L60 66 92 40M200 30L150 74 158 120M20 200L44 150 30 110M200 170L160 160 120 200M92 40L108 0" fill="none" stroke="#fff" strokeOpacity="0.32" vectorEffect="non-scaling-stroke" />
+            <path d="M0 43L60 69 92 43M200 33L150 77 158 123M20 203L44 153 30 113" fill="none" stroke="#14212a" strokeOpacity="0.2" vectorEffect="non-scaling-stroke" />
           </svg>
           <span className={css.sheen} />
-          <svg className={css.warning} viewBox="0 0 120 46" aria-hidden="true">
-            <rect width="120" height="46" rx="3" fill="#f3c22e" /><path d="M22 6L38 36H6z" fill="none" stroke="#14212a" strokeWidth="3" strokeLinejoin="round" />
-            <path d="M14 31l8-6 6 2M22 25v-7" stroke="#14212a" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-            <text x="46" y="20" fontSize="11.5" fontWeight="700" fill="#14212a">Static sensitive</text><text x="46" y="34" fontSize="10" fill="#14212a">Open at a bench</text>
-          </svg>
         </span>
         <span className={css.zip}><i /></span>
+        {first && <span className={css.flag}>Start here</span>}
+        {own && <span className={css.flag} data-own>Yours</span>}
       </span>
-      <svg className={css.string} viewBox="0 0 60 60" aria-hidden="true"><path d="M30 0C20 14 44 18 34 32S26 46 30 58" fill="none" stroke="#5b3a1c" strokeWidth="2.4" /><path d="M30 0C20 14 44 18 34 32S26 46 30 58" fill="none" stroke="#d9b98a" strokeWidth="1" strokeDasharray="2 2.4" /></svg>
-      <span className={css.ticket} data-level={card.difficulty}>
-        <b>{card.name}</b>
-        <span className={css.words}>{card.blurb}</span>
-        <span className={css.facts}>
-          <span className={css.level}>{[1, 2, 3].map((n) => <svg key={n} viewBox="0 0 14 18" data-on={n <= card.difficulty || undefined}><path d="M8 1L2 10h4l-1 7 7-10H8z" /></svg>)}{LEVEL[card.difficulty]}</span>
-          <span>{card.parts} parts</span><span>about {card.minutes} min</span>
-        </span>
-        <span className={css.go}>{torn ? 'Opening' : first ? 'Start with this one' : 'Open this case'}</span>
-      </span>
+      <span className={css.tag} data-level={card.difficulty} data-tag><b>{short(card.name)}</b><Bolts n={card.difficulty} /></span>
     </button>
   )
 }

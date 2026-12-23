@@ -22,7 +22,9 @@ export function JobSlip() {
         <p className={css.flag}>{move.kind === 'keep' ? 'Reading' : move.kind === 'wait' ? 'Busy' : 'Next'}</p>
         <div className={css.words}>
           <h2 key={move.title}>{move.title}</h2>
-          {move.detail && <p><Plain text={move.detail} /></p>}
+          {move.kind === 'cover' && file.safety.warnings[0]
+            ? <p className={css.warn}>{file.safety.warnings[0]}</p>
+            : move.detail && <p><Plain text={move.detail} /></p>}
           {(move.kind === 'probe' || move.kind === 'enter') && move.test?.why && <p className={css.why}><b>Why this one:</b> {move.test.why}</p>}
         </div>
         <div className={css.act}>
@@ -31,10 +33,15 @@ export function JobSlip() {
           {(move.kind === 'probe' || move.kind === 'enter' || move.kind === 'cover') && others > 0 && (
             <button className={css.plain} onClick={() => dispatch({ type: 'panel', panel: 'tests' })}>{others === 1 ? '1 other test' : `${others} other tests`}</button>
           )}
+          {move.kind === 'enter' && (
+            <>
+              <button className={css.plain} onClick={() => dispatch({ type: 'panel', panel: 'theory' })}>Test my theory</button>
+              <button className={css.plain} onClick={() => dispatch({ type: 'panel', panel: 'ask' })}>Ask the coach</button>
+            </>
+          )}
         </div>
       </div>
       {move.kind === 'enter' && move.test && <Entry key={move.test.id} test={move.test} />}
-      {move.kind === 'cover' && <ul className={css.warn}>{file.safety.warnings.slice(0, 1).map((w) => <li key={w}>{w}</li>)}</ul>}
       {!(move.kind === 'enter' && !practice) && <CoachNote />}
     </section>
   )

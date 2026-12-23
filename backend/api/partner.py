@@ -33,7 +33,8 @@ Store = Annotated[object, Depends(_store)]
 
 def _budget(row: dict) -> str:
     """One allowance of AI calls per case. A sealed case changes its id, but not its number and opening time."""
-    return f"{row['number']}/{row['opened_at']}"
+    first = row["body"].get("as")  # a copy shares the allowance of the copies made from the same case
+    return f"copies of {first}" if first else f"{row['number']}/{row['opened_at']}"
 
 
 def _open_scene(db, case_id: str, open_only: bool = True):

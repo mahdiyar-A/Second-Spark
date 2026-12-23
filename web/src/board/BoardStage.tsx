@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import type { BoardView, Test } from '../api/types'
 import { useGame } from '../case/game'
 import { nextMove } from '../case/next'
@@ -101,7 +101,18 @@ function Targets({ test }: { test: Test }) {
   ))
 }
 
-export function BoardStage({ board }: { board: BoardView }) {
+interface StageProps {
+  board: BoardView
+  /** Drawn in board millimetres: `under` below the parts, `children` above them. */
+  under?: ReactNode
+  children?: ReactNode
+  /** Part with strong brackets. */
+  chosen?: string | null
+  /** Takes over what choosing a part does, instead of the tag with its pads. */
+  onPick?: (part: string, byKey: boolean) => void
+}
+
+export function BoardStage({ board, under, children, chosen, onPick }: StageProps) {
   const { s, dispatch } = useGame()
   const stage = useRef<HTMLDivElement>(null)
   const layers = useRef<SVGGElement[]>([])
@@ -180,8 +191,10 @@ export function BoardStage({ board }: { board: BoardView }) {
   const up = (e: PointerEvent) => {
     pointers.current.delete(e.pointerId)
     if (drag.current && drag.current.moved <= 4) {
-      setOpen(drag.current.part)
-      if (drag.current.part) setFocus(drag.current.part)
+      const { part } = drag.current
+      if (!onPick) setOpen(part)
+      else if (part) onPick(part, false)
+      if (part) setFocus(part)
     }
     drag.current = null
   }
@@ -209,7 +222,8 @@ export function BoardStage({ board }: { board: BoardView }) {
     }
     if (e.key === ' ' && focus) {
       e.preventDefault()
-      setOpen(focus)
+      if (onPick) onPick(focus, true)
+      else setOpen(focus)
     }
   }
 
@@ -222,7 +236,7 @@ export function BoardStage({ board }: { board: BoardView }) {
         data-live={s.ending === 'power' || undefined}
         role="application"
         tabIndex={0}
-        aria-label={spoken ? `Board. ${spoken.ref}, ${spoken.kind}, ${spoken.value}. ${spoken.job}` : `Board ${board.name}. Arrow keys move from part to part, space shows the pads.`}
+        aria-label={spoken ? `Board. ${spoken.ref}, ${spoken.kind}, ${spoken.value}. ${spoken.job}` : `Board ${board.name}. Arrow keys move from part to part, ${onPick ? 'space picks it' : 'space shows the pads'}.`}
         onPointerDown={down}
         onPointerMove={moveTo}
         onPointerUp={up}
@@ -231,7 +245,7 @@ export function BoardStage({ board }: { board: BoardView }) {
         onKeyDown={keys}
         onBlur={() => setHover({ part: null })}
       >
-        <svg className={css.layer}><g ref={layer}><g id="art-base"><BoardBase board={board} /></g><HoverNet board={board} /></g></svg>
+        <svg className={css.layer}><g ref={layer}><g id="art-base"><BoardBase board={board} /></g>{under}<HoverNet board={board} /></g></svg>
         <svg className={`${css.layer} ${css.shadows}`}><g ref={layer} id="art-shadows-cam"><g id="art-shadows"><BoardShadows board={board} /></g></g></svg>
         <svg className={css.layer}>
           <g ref={layer}>
@@ -239,6 +253,8 @@ export function BoardStage({ board }: { board: BoardView }) {
             {s.ending === 'power' && <PowerRun board={board} onDone={() => dispatch({ type: 'ending', ending: 'file' })} />}
             <HoverMarks board={board} />
             {suspect && <Brackets board={board} name={suspect} tone="strong" />}
+            {children}
+            {chosen && <Brackets key={chosen} board={board} name={chosen} tone="strong" />}
           </g>
         </svg>
         <svg className={css.layer}><g ref={layer}><Hits board={board} /></g></svg>

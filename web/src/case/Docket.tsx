@@ -41,7 +41,7 @@ export function Docket() {
             <p>{solved ? <><b>{percent(v.p)}</b> likely after {file.clues.length} {file.clues.length === 1 ? 'reading' : 'readings'}.</> : <Plain text={v.reason} />}</p>
           </div>
         </header>
-        {solved && <p className={css.reason}><Plain text={v.reason} /></p>}
+        {solved && <p className={css.reason}><Plain text={v.reason} /> The proof is a swap: fit a new {v.part}, then take the bad readings again.</p>}
         <div className={css.cols}>
           <div>
             <h3>{solved ? 'Readings behind it' : 'What was measured'}</h3>

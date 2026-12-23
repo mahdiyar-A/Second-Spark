@@ -23,4 +23,4 @@ button, input, textarea { font-variant-numeric: inherit; }
 .laser { font-family: var(--mono); font-stretch: 76%; font-weight: 500; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 960px) { :root { --rail: 50px; } }
-@media print { body { overflow: visible; background: #fff; } html, body, #root { height: auto; } body *:not(:has([data-print])):not([data-print]):not([data-print] *) { display: none !important; } }
+@media print { body { overflow: visible; background: #fff; } html, body, #root { height: auto; } body *:not(:has([data-print])):not([data-print]):not([data-print] *):not([data-defs]):not([data-defs] *) { display: none !important; } }

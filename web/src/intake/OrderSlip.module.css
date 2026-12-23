@@ -1,0 +1,10 @@
+.slip { display: grid; align-content: center; gap: 7px; padding: 12px 22px 10px !important; background: linear-gradient(#f4f6f2 0 0) !important; rotate: 0.35deg; }
+.slip label { font: 700 17px/1.2 var(--text); }
+.line { display: flex; align-items: center; gap: 14px; }
+.line input { flex: 1; min-width: 0; height: 42px; padding: 6px 4px 0; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0; background: none; color: #1d3a6e; font: 400 19px var(--hand); }
+.line input::placeholder { color: #5b6d76; }
+.line input:focus-visible { outline-offset: 0; background: #fffbe9; }
+.ideas { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 15px; margin: 0 !important; font-size: 14.5px !important; }
+.ideas button { min-height: 28px; padding: 0; border: 0; background: none; color: #1d3a6e; font: 400 15.5px var(--hand); text-decoration: underline; text-decoration-color: #1d3a6e66; text-underline-offset: 3px; cursor: pointer; }
+.ideas button:hover { text-decoration-color: currentColor; }
+@media (max-width: 960px) { .ideas button { min-height: 40px; } .slip { rotate: 0deg; } }

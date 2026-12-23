@@ -909,6 +909,8 @@ def _debrief_words(steps: list[dict], habit: str) -> str:
     sharp = [s for s in steps if s["grade"] == "sharp"]
     slow = next((s for s in steps if s["grade"] == "slow"), None)
     count = f"{len(sharp)} of your {len(steps)} readings were sharp choices."
+    if not sharp:
+        count = "None of your readings was the sharpest one at that moment, and that is normal at first."
     if len(sharp) == len(steps):
         count = "Every reading you took was a sharp choice." if len(steps) > 1 else "Your one reading was a sharp one."
     best = max(sharp, key=lambda s: s["gain"], default=None)

@@ -1,0 +1,31 @@
+.desk { width: min(1480px, 100%); height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 0.82fr) minmax(0, 1fr); align-items: center; gap: 30px; }
+.left { display: grid; gap: 20px; min-height: 0; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 6px 8px 0; }
+.pair figure { position: relative; margin: 0; filter: drop-shadow(0 7px 7px #14212a66); rotate: -0.8deg; } .pair figure[data-bad] { rotate: 1deg; }
+.pair svg { display: block; width: 100%; } .pair figure > i { display: none; }
+.pair figcaption { width: max-content; margin: -9px auto 0; position: relative; padding: 3px 16px 4px; font: 700 17px/1.2 var(--text); background: #cfe3d2; clip-path: polygon(0 0, 4px 25%, 0 50%, 4px 75%, 0 100%, 100% 100%, calc(100% - 4px) 75%, 100% 50%, calc(100% - 4px) 25%, 100% 0); }
+.pair [data-bad] figcaption { background: #f0b7ab; }
+.verdict { padding: 14px 20px 13px; background: var(--manila); clip-path: polygon(16px 0, 100% 0, 100% 100%, 16px 100%, 0 calc(100% - 16px), 0 16px); min-height: 128px; }
+.verdict h2 { margin: 0 0 5px; font: 700 18.5px/1.25 var(--text); } .verdict ol { margin: 0; padding-left: 21px; font-size: 15.5px; line-height: 1.36; } .verdict li + li { margin-top: 3px; } .verdict li::marker { font-weight: 700; }
+.slip { max-height: 100%; min-height: 0; display: flex; flex-direction: column; padding: 15px 22px 13px !important; }
+.safe { display: flex; gap: 12px; font-size: 15px !important; } .safe i { flex: none; width: 10px; background: repeating-linear-gradient(-55deg, #14212a 0 6px, #f4ae1f 6px 12px); }
+.rows { flex: 0 1 auto; min-height: 0; overflow: auto; margin: 0 -5px; padding: 0 5px; }
+.names, .row { display: grid; grid-template-columns: minmax(0, 1fr) 82px 84px 84px 28px; gap: 0 8px; align-items: center; }
+.names { position: sticky; top: 0; z-index: 1; padding: 2px 0 4px; background: var(--slip); font-weight: 700; font-size: 15px; } .names span:first-child { padding-left: 34px; }
+.row { padding: 6px 0 4px; border-top: 1px dashed #8fa0a7; }
+.row .field { width: 100%; }
+.row select, .row input { width: 100%; height: 36px; }
+.spot { display: flex; align-items: center; gap: 8px; min-width: 0; } .spot b { flex: none; width: 25px; height: 25px; border: 1.5px solid var(--ink); border-radius: 50%; background: #fffdf4; text-align: center; font: 700 15px/22px var(--text); } .spot b[data-odd] { background: #c2321f; color: #fff; }
+.spot input { border-color: transparent transparent #8fa0a7; background: none; padding: 0 4px; font-weight: 600; }
+.value { font-family: var(--mono) !important; font-stretch: 78%; font-size: 15px !important; } .value::placeholder { color: #66777f; opacity: 0.75; }
+.cut { width: 28px; height: 36px; padding: 0; border: 0; background: none; color: #40535c; cursor: pointer; } .cut svg { width: 13px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; } .cut:hover { background: #dfe8ea; color: var(--ink); }
+.note { grid-column: 1 / -1; margin: 0 !important; padding-left: 33px; font-size: 14.5px !important; line-height: 1.3 !important; } .note:not(:empty) { padding-top: 4px; padding-bottom: 2px; } .note[data-wrong] { color: #9b2010; font-weight: 600; }
+.stamp { display: inline-block; margin-right: 9px; padding: 0 7px; border: 2px solid #b02a17; border-radius: 3px; color: #a02412; font: 700 14.5px/1.3 var(--text); rotate: -2deg; } .stamp[data-same] { border-color: #1d6b4a; color: #175a3e; }
+.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding-top: 11px; border-top: 1.5px solid #8fa0a7; } .foot span { margin-left: auto; font-size: 14.5px; }
+@media (max-height: 800px) and (min-width: 961px) { .pair { width: 86%; margin: 0 auto; } .left { gap: 14px; } }
+@media (max-width: 960px) { .desk { grid-template-columns: minmax(0, 1fr); height: auto; } .slip, .rows { max-height: none; overflow: visible; } .names { display: none; } }
+@media (max-width: 600px) {
+  .pair { gap: 12px; padding: 0; } .slip { padding: 16px 12px 12px !important; }
+  .row { grid-template-columns: 92px 1fr 1fr; gap: 6px 8px; padding: 10px 0; position: relative; } .spot { grid-column: 1 / -1; padding-right: 44px; } .cut { position: absolute; right: 0; top: 10px; width: 44px; height: 44px; } .row select, .row input { height: 44px; }
+  .note { padding-left: 0; } .foot span { margin-left: 0; }
+}

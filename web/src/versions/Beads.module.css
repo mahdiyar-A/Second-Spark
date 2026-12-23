@@ -1,0 +1,26 @@
+.pane { position: relative; height: 100%; }
+.corner { position: absolute; right: 4px; bottom: 0; z-index: 4; display: flex; align-items: flex-end; gap: 6px; pointer-events: none; }
+.string { position: relative; }
+.string svg { position: absolute; inset: 0; overflow: visible; }
+.string path { fill: none; stroke: #eaf2f3; stroke-width: 1.6; filter: drop-shadow(0 1.5px 0.5px #14212a88); }
+.bead { position: absolute; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; pointer-events: auto; display: grid; place-items: center; }
+.bubble { display: block; width: 78%; height: 78%; border-radius: 50%; --tint: #6fb7d8; transition: transform 0.18s;
+  background: radial-gradient(circle at 32% 27%, #fff 0 9%, #ffffffb0 13%, transparent 24%), radial-gradient(circle at 70% 76%, #ffffff9c 0 6%, transparent 17%), radial-gradient(circle, transparent 42%, #ffffff30 58%, #f6b8e055 70%, #fff4b05e 82%, #a5f0e480 94%), var(--tint);
+  box-shadow: inset 0 0 0 1px #ffffffa8, 0 0 0 1px #14212a80, 0 3px 4px #14212a59; }
+.bubble[data-kind='open'] { --tint: #c9b27b; }
+.bubble[data-kind='swap'] { --tint: #cf7a3d; }
+.bubble[data-kind='retest'] { --tint: #4fa985; }
+.bubble[data-kind='closed'] { --tint: #b8453a; }
+.bubble[data-kind='copy'] { --tint: #9a83c9; }
+.bubble[data-kind='back'] { --tint: #9fb0b7; }
+.bubble[data-lit] { transform: scale(1.18); box-shadow: inset 0 0 0 1.5px #fff, 0 0 0 2px #14212a, 0 0 0 4px #ffc247, 0 0 12px 4px #ffd98088; }
+.bead:hover .bubble:not([data-lit]) { transform: scale(1.12) translateY(-1px); }
+.tag { position: absolute; right: -78px; bottom: calc(100% + 9px); width: max-content; max-width: 236px; margin: 0; padding: 7px 11px 8px; background: #f0dfb4; color: var(--ink); box-shadow: 0 4px 9px #14212a66; border-radius: 2px; font-size: 14.5px; line-height: 1.25; }
+.tag b, .tag small { display: block; } .tag small { font-size: 13.5px; color: #3c3a2c; }
+.open { min-height: 28px; padding: 0 8px 1px; border: 0; border-radius: 2px; background: #1f4f8a; color: #fff; font: 600 12.5px var(--mono); font-stretch: 78%; letter-spacing: 0.03em; text-shadow: 0 1px 0 #0b2a50; box-shadow: inset 0 0 0 1px #17406f, inset 0 2px 0 #4f7fb5, 0 2px 3px #14212a66; cursor: pointer; pointer-events: auto; }
+.open:hover { background: #2a63a8; }
+@media (prefers-reduced-motion: no-preference) {
+  .bead:last-of-type .bubble { animation: pop 0.75s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+}
+@keyframes pop { 0% { transform: translateY(16px) scale(0.1); } 45% { transform: scale(1.35, 1.1); } 65% { transform: scale(0.95, 1.15); } 82% { transform: scale(1.12, 1); } }
+@media (max-width: 960px) { .corner { display: none; } }

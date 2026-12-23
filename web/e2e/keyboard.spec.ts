@@ -37,8 +37,12 @@ test('a practice case can be solved with the keyboard alone', async ({ page }) =
   await page.keyboard.press('Enter')
   const docket = page.getByRole('dialog', { name: /Verdict|Findings/ })
   await expect(docket).toBeVisible()
-  await page.keyboard.press('Enter')
+  // Enter swaps the part, takes every reading again and closes the case.
   const sheet = page.getByRole('dialog', { name: 'Case file' })
+  for (let i = 0; i < 90 && !(await sheet.isVisible()); i++) {
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(350)
+  }
   await expect(sheet).toBeVisible({ timeout: 15_000 })
   await expect(sheet).toContainText(/Solved|Not solved/)
   // The drawer already holds the case while its bench is still open.
@@ -63,7 +67,7 @@ test('says so plainly when the server is down', async ({ page }) => {
 
 test('a real board: readings are typed in and nothing is simulated', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'I have a real board to fix' }).click()
+  await page.getByRole('button', { name: 'Fix a real board' }).click()
   await page.getByLabel('What I plug into the header gets no power').check()
   await page.getByRole('button', { name: 'Open the case' }).click()
   const slip = page.getByRole('region', { name: 'What to do next' })
