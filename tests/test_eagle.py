@@ -1,9 +1,13 @@
+from dataclasses import asdict
+
 import pytest
 from pydantic import TypeAdapter
 
 from backend.board.eagle import is_eagle, parse_eagle
+from backend.board.graph import kind_of
 from backend.board.parse import Board, BoardError
-from backend.store.own import plain
+from backend.engine.draft import suggest
+from backend.store.own import OwnBoards, plain
 
 XML = '''<eagle><drawing><board><plain><wire x1="0" y1="0" x2="20" y2="0" width="0.2" layer="20"/>
 <wire x1="20" y1="0" x2="20" y2="10" width="0.2" layer="20"/></plain><libraries><library name="L"><packages>
@@ -86,3 +90,55 @@ def test_populate_no_and_detection():
 def test_errors_are_actionable(xml, message):
     with pytest.raises(BoardError, match=message):
         parse_eagle(xml, "x")
+
+
+def small_board(*elements: tuple[str, str, str, dict]) -> str:
+    """Elements as (ref, package, value, {pad: net}), each with its pads in a row."""
+    packages = {package: pads for _, package, _, pads in elements}
+    nets = {net for *_, pads in elements for net in pads.values()}
+    library = "".join(
+        f'<package name="{name}">'
+        + "".join(f'<smd name="{pad}" x="{i}" y="0" dx="0.6" dy="0.8" layer="1"/>' for i, pad in enumerate(pads))
+        + "</package>"
+        for name, pads in packages.items()
+    )
+    placed = "".join(
+        f'<element name="{ref}" library="L" package="{package}" value="{value}" x="{i * 6}" y="0"/>'
+        for i, (ref, package, value, _) in enumerate(elements)
+    )
+    signals = "".join(
+        f'<signal name="{net}">'
+        + "".join(
+            f'<contactref element="{ref}" pad="{pad}"/>'
+            for ref, _, _, pads in elements
+            for pad, on in pads.items()
+            if on == net
+        )
+        + "</signal>"
+        for net in sorted(nets)
+    )
+    return (
+        f'<eagle><drawing><board><libraries><library name="L"><packages>{library}</packages></library></libraries>'
+        f"<elements>{placed}</elements><signals>{signals}</signals></board></drawing></eagle>"
+    )
+
+
+def test_eagle_package_names_reach_the_bench():
+    board = parse_eagle(
+        small_board(
+            ("JP1", "1X02", "POWER", {"1": "VCC", "2": "GND"}),
+            ("C1", "C0603", "10uF", {"1": "VCC", "2": "GND"}),
+            ("U1", "SOT223", "AMS1117-3.3", {"1": "GND", "2": "3V3", "3": "VCC"}),
+            ("R1", "0603", "1k", {"1": "3V3", "2": "N$1"}),
+            ("D1", "LED0603", "RED", {"A": "N$1", "C": "GND"}),
+        ),
+        "e",
+        "Small",
+    )
+    kinds = {ref: kind_of(board, ref) for ref in board.parts}
+    assert kinds == {"C1": "capacitor", "D1": "led", "JP1": "connector", "R1": "resistor", "U1": "regulator"}
+    plan = suggest(board)
+    assert (plan.ground, plan.part, plan.net) == ("GND", "JP1", "VCC")
+    assert [(r.ref, r.into, r.out, r.volts) for r in plan.regulators] == [("U1", "VCC", "3V3", 3.3)]
+    learned = OwnBoards().learn({"board": plain(board), "plan": asdict(plan)})
+    assert learned.outcomes

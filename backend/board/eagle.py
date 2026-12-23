@@ -10,6 +10,15 @@ from itertools import pairwise
 from backend.board.parse import MAX_BYTES, Board, BoardError, Pad, Part, Track
 
 SHAPES = {"round": "circle", "square": "rect", "octagon": "circle", "long": "oval", "offset": "oval"}
+# The rest of the app tells parts apart by KiCad's package names. Eagle's say less, so the letters of the part help.
+KINDS = (
+    (re.compile(r"^LED\d", re.I), "LED_"),
+    (re.compile(r"^R\d", re.I), "R_"),
+    (re.compile(r"^C\d", re.I), "C_"),
+    (re.compile(r"^D\d", re.I), "D_"),
+    (re.compile(r"^(SW|S)\d", re.I), "SW_"),
+    (re.compile(r"^(J|JP|P|CN|CON|SV|USB)\d", re.I), "Conn_"),
+)
 
 
 def is_eagle(text: str) -> bool:
@@ -65,6 +74,17 @@ def _arc(x1: float, y1: float, x2: float, y2: float, sweep: float) -> list[tuple
     steps = max(4, int(abs(sweep) / 7.5))
     return [(ox + radius * math.cos(start + math.radians(sweep) * i / steps),
              oy + radius * math.sin(start + math.radians(sweep) * i / steps)) for i in range(steps + 1)]
+
+
+def _footprint(ref: str, package: str) -> str:
+    if re.match(r"\d+X\d+", package, re.I):  # 1X06: a pin header
+        return f"PinHeader_{package}"
+    kind = next((start for pattern, start in KINDS if pattern.match(ref)), "")
+    if kind == "D_" and "led" in package.lower():
+        kind = "LED_"
+    if kind == "R_":  # KiCad's resistors go on with their size: R_0603
+        return kind + (package[m.start() :] if (m := re.search(r"\d", package)) else f"0_{package}")
+    return kind + package
 
 
 def _diameter(drill: float, diameter: float) -> float:
@@ -147,7 +167,7 @@ def parse_eagle(text: str, board_id: str, name: str = "") -> Board:
             dy = (abs(pad.w * math.sin(t)) + abs(pad.h * math.cos(t))) / 2
             xs.extend((pad.x - dx, pad.x + dx))
             ys.extend((pad.y - dy, pad.y + dy))
-        parts[ref] = Part(ref, element.get("value", ""), element.get("package", ""), ex, -ey,
+        parts[ref] = Part(ref, element.get("value", ""), _footprint(ref, element.get("package", "")), ex, -ey,
                           "back" if mirror else "front", tuple(pads), (min(xs), min(ys), max(xs), max(ys)))
     if not parts:
         raise BoardError("This board has no parts with pads, so there is nothing to test.")
