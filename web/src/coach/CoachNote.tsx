@@ -9,7 +9,7 @@ export function CoachNote() {
   const { why } = s.file!.next[0] ?? { why: '' }
   const by = coach.source === 'rule-based' ? 'written by fixed rules' : `written by ${coach.source}, then checked`
   // The rule-based note can repeat the reason printed just above it; saying it twice helps nobody.
-  const text = coach.text === why ? 'I only speak from your readings. Try to make me say something they do not back up.' : coach.text
+  const text = coach.text === why ? 'I only speak from your readings. Anything they do not back up is struck out before you see it as advice.' : coach.text
   const [open, setOpen] = useState('')
   return (
     <div className={css.coach} data-open={open === text || undefined}>
@@ -19,7 +19,7 @@ export function CoachNote() {
       <span className={css.asks}>
         {!s.file!.closed_at && <button className={css.plain} onClick={() => dispatch({ type: 'panel', panel: 'theory' })}>Test my theory</button>}
         <button className={css.plain} onClick={() => dispatch({ type: 'panel', panel: 'ask' })}>Ask</button>
-        <button className={css.plain} onClick={() => dispatch({ type: 'panel', panel: 'fool' })}>Try to fool it</button>
+        <button className={css.plain} onClick={() => dispatch({ type: 'panel', panel: 'fool' })}>Test its checker</button>
       </span>
       {coach.blocked.map((b) => (
         <p key={b.text} className={css.struck}><s>{b.text}</s> <em>Rejected</em> {b.reasons.join(' ')}</p>

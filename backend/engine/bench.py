@@ -1,4 +1,4 @@
-"""A simulated repair bench with a hidden fault. Used by practice mode and by the benchmark.
+"""A simulated repair bench with a hidden fault. Used by the demos and by the benchmark.
 
 It must not be as tidy as the engine's own picture of the board: part values drift, the meter is not
 perfect, faults come in sizes the engine does not list, and sometimes a probe misses its pad.

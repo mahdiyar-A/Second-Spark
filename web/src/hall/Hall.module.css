@@ -1,13 +1,13 @@
 .scene { position: absolute; inset: 9px 9px calc(var(--rail) + 5px); z-index: 3; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; }
 .top { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; padding: clamp(12px, 2.6vh, 30px) clamp(14px, 1.7vw, 34px) 12px; }
-.head { flex: none; width: min(1640px, 100%); display: flex; align-items: baseline; gap: 4px 24px; flex-wrap: wrap; margin-bottom: clamp(10px, 1.9vh, 22px); transition: opacity 0.3s; }
+.head { flex: none; width: min(1720px, 100%); display: flex; align-items: baseline; gap: 4px 24px; flex-wrap: wrap; margin-bottom: clamp(10px, 1.9vh, 22px); transition: opacity 0.3s; }
 .head h1 { margin: 0; font: 700 clamp(28px, 2.7vw, 44px)/1 var(--text); letter-spacing: -0.005em; }
-.head p { margin: 0; font-size: clamp(16.5px, 1.25vw, 20px); line-height: 1.3; max-width: 84ch; }
+.head p { flex: 1 0 100%; margin: 0; font-size: clamp(16.5px, 1.25vw, 20px); line-height: 1.3; max-width: 120ch; }
 .work { flex: 1; min-height: 0; width: min(1720px, 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; padding-top: 6px; animation: in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1); }
 @keyframes in { from { transform: translateY(16px); opacity: 0; } }
 
-/* Five drawer fronts let into the edge of the bench. The one in use is pulled out. */
-.drawers { flex: none; position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; height: 84px; padding: 11px 12px 0; background: linear-gradient(#2b3940, #1d282e 12px, #26333a); box-shadow: inset 0 5px 7px #0a1216b0, 0 -1px 0 #a5b9c2; transition: opacity 0.3s, transform 0.4s; }
+/* Drawer fronts let into the edge of the bench. The one in use is pulled out. The demos have a small tin box of their own beside them. */
+.drawers { flex: none; position: relative; display: grid; grid-template-columns: repeat(3, 1fr) clamp(150px, 13vw, 210px); gap: 5px; height: 78px; padding: 11px 12px 0; background: linear-gradient(#2b3940, #1d282e 12px, #26333a); box-shadow: inset 0 5px 7px #0a1216b0, 0 -1px 0 #a5b9c2; transition: opacity 0.3s, transform 0.4s; }
 .drawer { position: relative; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
 .front { position: absolute; inset: 0 0 5px; display: flex; align-items: center; justify-content: center; gap: 11px; padding: 0 10px 11px; border-radius: 4px; background: linear-gradient(#a9b6ba, #8b9a9f 55%, #76868c); box-shadow: inset 0 1px 0 #e4ecee, inset 0 -2px 0 #55646a, 0 2px 3px #0a1216; transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1), background 0.2s; }
 .front svg { flex: none; width: 36px; height: 36px; }
@@ -19,6 +19,8 @@
 .drawer:hover .inside, .drawer[aria-current] .inside { opacity: 1; }
 .drawer[aria-current] .front { transform: translateY(8px); background: linear-gradient(#d9e1e3, #b9c6ca 55%, #9eacb1); box-shadow: inset 0 1px 0 #fff, inset 0 -2px 0 #6b7a80, 0 -2px 5px #0a1216; }
 .drawer[aria-current] .dymo { background: linear-gradient(#ffd67d, #f7b52c 45%, #ffc64f); color: var(--ink); box-shadow: 0 1px 2px #14212a88, inset 0 1px 0 #fff7; }
+.drawer[data-aside] { margin-left: 26px; } .drawer[data-aside]::before { content: ''; position: absolute; left: -18px; top: -11px; bottom: 0; width: 9px; background: linear-gradient(90deg, #6d7d84, #a5b4b9 40%, #57666c); }
+.drawer[data-aside]:not([aria-current]) .front { background: linear-gradient(#d3bd8c, #bfa772 55%, #a88f5a); } .drawer[data-aside]:not([aria-current]) .dymo { background: #fffdf4; color: var(--ink); box-shadow: 0 1px 2px #14212a88; }
 .drawer:focus-visible { outline: 3px solid #fff; outline-offset: -1px; border-radius: 4px; z-index: 1; }
 
 .scene[data-opening] .head { opacity: 0; } .scene[data-opening] .drawers { opacity: 0; transform: translateY(40px); }
@@ -30,8 +32,8 @@
   .work { flex: none; justify-content: flex-start; }
 }
 @media (max-width: 900px) {
-  .drawers { height: auto; grid-template-columns: repeat(6, 1fr); grid-auto-rows: 48px; gap: 7px 5px; padding: 9px 7px 6px; }
-  .drawer { grid-column: span 2; } .drawer:nth-child(n + 4) { grid-column: span 3; }
+  .drawers { height: auto; grid-template-columns: repeat(2, 1fr); grid-auto-rows: 46px; gap: 6px 5px; padding: 9px 7px 6px; }
+  .drawer[data-aside] { margin-left: 0; } .drawer[data-aside]::before { content: none; }
   .front { inset: 0; padding: 0 3px 7px; } .front svg { display: none; } .dymo { font-size: 14.5px; padding: 3px 7px; letter-spacing: 0; white-space: nowrap; }
   .pull { width: 44px; height: 5px; margin-left: -22px; bottom: 3px; } .drawer[aria-current] .front, .drawer:hover .front { transform: none; } .inside { display: none; }
 }

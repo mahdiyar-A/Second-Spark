@@ -63,7 +63,7 @@ def fix(case_id: str, swap: Swap, db: Store) -> dict:
 
 @workshop.post("/cases/{case_id}/retest")
 def retest(case_id: str, again: Again, db: Store) -> dict:
-    """The same reading after the swap. On a practice board the bench takes it; on a real one the person does."""
+    """The same reading after the swap. On a demo board the bench takes it; on a real one the person does."""
     from . import routes
 
     with db.lock:
@@ -127,7 +127,7 @@ def break_board(board_id: str, wanted: Break) -> dict:
 
 @workshop.post("/plants", status_code=201)
 def plant(wanted: Plant, db: Store) -> dict:
-    """Hide a fault for a friend. The code gives nothing away."""
+    """Hide a fault for somebody else. The code gives nothing away."""
     from . import routes
 
     pred = routes.board(wanted.board)
@@ -136,7 +136,7 @@ def plant(wanted: Plant, db: Store) -> dict:
         raise HTTPException(422, refusal)
     truth = sandbox.plant(pred.model, wanted.part, wanted.mode, secrets.randbelow(2**31))
     if truth is None:
-        raise HTTPException(422, "Nobody would notice this fault, so there is no case to solve. Choose another.")
+        raise HTTPException(422, "Nobody would notice this fault, so there is nothing to look for. Choose another.")
     row = db.create("plant", {
         "board": wanted.board, "clues": [], "safe": False, "hints": {}, "text": "", "planted": True,
         "symptoms": list(truth.symptoms), "truth": {**truth.__dict__, "symptoms": list(truth.symptoms)},
@@ -147,12 +147,12 @@ def plant(wanted: Plant, db: Store) -> dict:
 
 @workshop.post("/plants/{code}/open", status_code=201)
 def open_plant(code: str, db: Store) -> dict:
-    """Every friend gets a fresh case of their own from the same code."""
+    """Everybody gets a fresh case of their own from the same code."""
     from . import routes
 
     row = db.get(code)
     if row is None or row["mode"] != "plant":
-        raise HTTPException(404, "This challenge does not exist, or it is too old.")
+        raise HTTPException(404, "This link does not work any more, or it was copied wrong.")
     return routes.render(db.create("practice", row["body"]))
 
 

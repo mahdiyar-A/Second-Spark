@@ -1,0 +1,26 @@
+.tray { --mm: min(calc((100vw - 330px) / var(--total)), calc((100dvh - 560px) / var(--tall)), 5.4px); width: min(1180px, 100%); height: 100%; max-height: 680px; margin: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 26px; }
+.lot { min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; transition: opacity 0.35s, transform 0.35s; }
+.stand { flex: 0 1 auto; display: grid; place-items: end center; height: calc(var(--mm) * var(--tall) + 40px); }
+.bag { position: relative; padding: 30px 7px 7px; rotate: -1.3deg; transition: transform 0.3s; } .lot:nth-child(2) .bag { rotate: 0.8deg; } .lot:nth-child(3) .bag { rotate: -0.6deg; }
+.bag::before { content: ''; position: absolute; inset: 8px -2px -7px 7px; background: #0b1317; opacity: 0.4; border-radius: 5px; filter: blur(4px); }
+.back { position: absolute; inset: 0; border-radius: 4px; background: linear-gradient(120deg, #8d9aa0, #b3bfc3 40%, #808e95); }
+.board { position: relative; display: block; width: calc(var(--mm) * var(--w)); height: calc(var(--mm) * var(--h)); } .board svg { display: block; width: 100%; height: 100%; }
+.film { position: absolute; inset: 21px 0 0; overflow: hidden; border-radius: 0 0 4px 4px; background: linear-gradient(128deg, #dfe9ec4d, #a9b9c02e 30%, #eef5f640 46%, #90a2aa2e 62%, #dbe6e94d); box-shadow: inset 0 0 0 1px #f3f8f8aa, inset 0 0 0 4px #d6e0e333; transition: transform 0.55s cubic-bezier(0.5, 0, 0.7, 0.6), opacity 0.5s; } .film svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sheen { position: absolute; top: -30%; bottom: -30%; left: 0; width: 46%; background: linear-gradient(90deg, transparent, #ffffff2e 20%, #ffffff80 47%, #ffffff3d 56%, transparent); transform: translateX(-130%) skewX(-20deg); transition: transform 0.9s cubic-bezier(0.3, 0, 0.2, 1); } .lot:hover .sheen { transform: translateX(330%) skewX(-20deg); }
+.zip { position: absolute; left: 0; right: 0; top: 0; height: 22px; border-radius: 4px 4px 0 0; background: linear-gradient(#c5d0d4, #a3b2b8); box-shadow: inset 0 0 0 1px #eaf1f2; transition: transform 0.4s cubic-bezier(0.4, 0, 0.6, 1), opacity 0.4s; }
+.zip::before { content: ''; position: absolute; left: 0; right: 0; top: 14px; height: 4px; background: #c2321f; box-shadow: 0 1px 0 #6f190e, 0 -1px 0 #ef8b79; } .zip i { position: absolute; left: 50%; top: 4px; width: 20px; height: 6px; margin-left: -10px; border-radius: 3px; background: #4a5c66; }
+.sticker { position: absolute; right: -8px; top: 32px; padding: 2px 9px 3px; rotate: 4deg; background: #f4f6f2; box-shadow: 0 1px 3px #0b131799; font: 700 14.5px/1.2 var(--text); }
+.ticket { position: relative; flex: none; display: flex; flex-direction: column; align-items: flex-start; width: 100%; padding: 13px 20px 16px 40px; background: var(--manila); clip-path: polygon(20px 0, 100% 0, 100% 100%, 20px 100%, 0 calc(100% - 20px), 0 20px); }
+.ticket::before { content: ''; position: absolute; left: 11px; top: 14px; width: 9px; height: 9px; border: 4px solid #b9573a; border-radius: 50%; background: #45565f; }
+.ticket h2 { margin: 0; font: 700 20px/1.2 var(--text); } .ticket p { margin: 0 0 12px; font-size: 16px; line-height: 1.35; } .ticket .size { margin: 0 0 6px; font-size: 15px; } .ticket p:not(.size) { min-height: 5.4em; }
+
+.tray[data-opening] .ticket { opacity: 0; transition: opacity 0.3s; } .tray[data-opening] .lot:not([data-torn]) { opacity: 0; transform: translateY(70px); }
+.lot[data-torn] .sticker { opacity: 0; } .lot[data-torn] .bag { rotate: 0deg !important; } .lot[data-torn] .bag::before { opacity: 0; }
+.lot[data-torn] .zip { transform: translate(40px, -70px) rotate(24deg); opacity: 0; } .lot[data-torn] .film, .lot[data-torn] .back { transform: translateY(75%); opacity: 0; transition: transform 0.5s 0.18s, opacity 0.4s 0.18s; }
+@media (max-height: 800px) and (min-width: 961px) { .lot { gap: 14px; } .ticket { padding-block: 9px 12px; } .ticket p:not(.size) { margin-bottom: 9px; } }
+@media (max-width: 960px) {
+  .tray { --mm: 2.5px; height: auto; max-height: none; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .lot { flex-direction: row; justify-content: flex-start; gap: 16px; } .stand { flex: 0 0 auto; width: 190px; height: auto; } .ticket { flex: 1; width: auto; min-width: 0; } .ticket p:not(.size) { min-height: 0; }
+}
+@media (max-width: 600px) { .tray { --mm: 1.9px; } .lot { flex-direction: column; gap: 10px; } .stand { width: auto; } .ticket { flex: none; width: 100%; } .ticket button { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .tray * { transition: none !important; } }

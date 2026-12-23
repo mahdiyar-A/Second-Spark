@@ -3,23 +3,27 @@ import { camera } from '../board/camera'
 import { useGame } from '../case/game'
 import { HandsFree } from '../voice/HandsFree'
 import { useVoice } from '../voice/engine'
+import { carry } from '../work/saved'
 import css from './Rail.module.css'
 
 const I = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 20 20" aria-hidden="true">{children}</svg>
 
 /** The steel tool rail along the front of the bench. Each tool has its key stamped beside it. */
 export function Rail() {
-  const { s, dispatch, leave } = useGame()
+  const { s, dispatch, leave, work } = useGame()
   const voice = useVoice()
   const playing = s.scene === 'case'
+  const working = s.scene === 'work'
+  // A repair starts on the workbench, so that is where it goes back to, with the readings taken on the way.
+  const mine = playing && s.file?.mode === 'repair' ? s.file : null
   const panel = (p: 'search' | 'help' | 'shelf' | 'versions') => () => dispatch({ type: 'panel', panel: p })
   return (
     <nav className={css.rail} aria-label="Tools">
-      {playing && (
+      {(playing || working) && (
         <>
-          <button onClick={leave} className={css.back}><I><path d="M12 4l-6 6 6 6" /></I><span>All cases</span></button>
+          <button onClick={() => { if (mine) { carry(mine); void work(mine.board) } else leave() }} className={css.back}><I><path d="M12 4l-6 6 6 6" /></I><span>{mine ? 'Back to the workbench' : 'All boards'}</span></button>
           <i className={css.gap} />
-          <button onClick={panel('search')} aria-pressed={s.panel === 'search'}><I><circle cx="8.5" cy="8.5" r="5" /><path d="M12.5 12.5L17 17" /></I><span>Find a part</span><kbd>/</kbd></button>
+          {playing && <button onClick={panel('search')} aria-pressed={s.panel === 'search'}><I><circle cx="8.5" cy="8.5" r="5" /><path d="M12.5 12.5L17 17" /></I><span>Find a part</span><kbd>/</kbd></button>}
           <button onClick={() => dispatch({ type: 'loupe' })} aria-pressed={s.loupe}><I><circle cx="10" cy="10" r="7.5" /><circle cx="10" cy="10" r="4" /></I><span>Loupe</span><kbd>L</kbd></button>
           <span className={css.zoom} role="group" aria-label="Zoom">
             <button onClick={() => camera.zoom(1 / 1.4)} aria-label="Zoom out"><I><path d="M4 10h12" /></I></button>

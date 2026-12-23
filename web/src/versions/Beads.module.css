@@ -12,6 +12,8 @@
 .bubble[data-kind='retest'] { --tint: #4fa985; }
 .bubble[data-kind='closed'] { --tint: #b8453a; }
 .bubble[data-kind='copy'] { --tint: #9a83c9; }
+.bubble[data-kind='note'] { --tint: #d9a441; }
+.bubble[data-kind='symptom'] { --tint: #c9785f; }
 .bubble[data-kind='back'] { --tint: #9fb0b7; }
 .bubble[data-lit] { transform: scale(1.18); box-shadow: inset 0 0 0 1.5px #fff, 0 0 0 2px #14212a, 0 0 0 4px #ffc247, 0 0 12px 4px #ffd98088; }
 .bead:hover .bubble:not([data-lit]) { transform: scale(1.12) translateY(-1px); }

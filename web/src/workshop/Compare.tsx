@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../api/client'
 import type { Compared, PairKind, PairRow } from '../api/types'
+import { useGame } from '../case/game'
 import { Tape } from '../ui/bits'
 import desk from '../hall/Desk.module.css'
 import { Gadget } from './Gadget'
@@ -67,6 +68,7 @@ export function Compare() {
           <h2>{found?.got.headline ?? 'Read the same point on both boards to begin.'}</h2>
           <ol>{found?.got.next.map((n) => <li key={n}>{n}</li>)}</ol>
         </section>
+        {!!found?.got.rows.length && <Known />}
       </div>
       <div className={`${desk.paper} ${css.slip}`} ref={slip}>
         <Tape at="right" />
@@ -106,4 +108,10 @@ export function Compare() {
       </div>
     </div>
   )
+}
+
+/** With readings on the slip, the board's own design would say much more than a comparison can. */
+function Known() {
+  const { dispatch } = useGame()
+  return <p className={css.known}>Do you know what board it is? If it is in the drawer, the bench knows what every spot should read. <button className={desk.link} onClick={() => dispatch({ type: 'desk', desk: 'library' })}>Look for it in the drawer</button></p>
 }

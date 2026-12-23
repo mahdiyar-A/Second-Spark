@@ -30,7 +30,7 @@ import { sound } from './ui/sound'
 import { isOwn, onBench } from './api/packs'
 import { useVersions } from './versions/versions'
 import { Beads } from './versions/Beads'
-import { Tinker } from './workshop/Tinker'
+import { Workbench } from './work/Workbench'
 
 export function App() {
   const { s, boot, dispatch } = useGame()
@@ -45,7 +45,7 @@ export function App() {
       {s.scene === 'intake' && s.link === 'loading' && <p className={css.wait}>Bringing the boards in</p>}
       {s.scene === 'intake' && s.boards.length > 0 && s.link === 'ok' && <Hall />}
       {s.scene === 'case' && s.board && s.file && <Bench />}
-      {s.scene === 'break' && s.board && <Tinker key={s.board.id} board={s.board} />}
+      {s.scene === 'work' && s.board && <Workbench key={s.board.id} board={s.board} />}
       {s.link !== 'down' && <Panels />}
       <Rail />
       {s.notice && <Notice key={s.notice.id} />}
@@ -56,7 +56,7 @@ export function App() {
             <path d="M220 40h-46" stroke="#1c2226" strokeWidth="9" /><rect x="146" y="22" width="30" height="34" rx="3" fill="#1c2226" /><path d="M146 31h-7M146 47h-7" stroke="#0a0d0f" strokeWidth="6" />
           </svg>
           <h2>The bench server is not answering.</h2>
-          <p>{s.file ? 'Your case is safe. Nothing you kept has been lost.' : 'The boards cannot be loaded until it is back.'} Check your connection, then try again.</p>
+          <p>{s.file ? 'Your work is safe. Nothing you kept has been lost.' : 'The boards cannot be loaded until it is back.'} Check your connection, then try again.</p>
           <button autoFocus onClick={() => { dispatch({ type: 'reconnect' }); void boot() }}>Try again</button>
         </div>
       )}
@@ -223,30 +223,42 @@ function useIdleTap() {
 
 /** The tab shows the leading suspect; its LED lights once a case is solved. The address keeps the case, so a reload resumes it. */
 function useTab() {
-  const { s, dispatch, play } = useGame()
+  const { s, dispatch, play, work } = useGame()
   const [asked, setAsked] = useState(false)
   const top = s.file?.suspects[0]
   const lit = !!s.file?.outcome?.correct && s.ending !== 'power'
   useEffect(() => {
-    document.title = !s.file ? 'Second Spark' : s.file.closed_at ? `${s.file.number} closed, Second Spark` : `${top?.part ?? 'Other'} ${percent(top?.p ?? 0)}, Second Spark`
+    document.title = s.scene === 'work' && s.board ? `${s.board.name}, Second Spark` : !s.file ? 'Second Spark: find out why your board stopped working' : s.file.closed_at ? `${s.file.number} closed, Second Spark` : `${top?.part ?? 'Other'} ${percent(top?.p ?? 0)}, Second Spark`
     document.querySelector<HTMLLinkElement>('link[rel=icon]')!.href = lit ? '/led-on.svg' : '/led-off.svg'
-  }, [s.file, top, lit])
+  }, [s.file, s.scene, s.board, top, lit])
   const { file, views } = s
+  const bench = s.scene === 'work' ? s.board?.id : undefined
   useEffect(() => {
     if (file) history.replaceState(null, '', `#case=${file.id}${isOwn(file.board) ? `&board=${file.board}` : ''}`)
+    else if (bench) history.replaceState(null, '', `#board=${bench}`)
     else if (asked) history.replaceState(null, '', location.pathname)
-  }, [file, asked])
+  }, [file, bench, asked])
+  // A link pasted into a tab that is already open only changes the part after #, so the page starts again from it.
+  useEffect(() => {
+    const again = () => { if (/^#(case|play|board)=/.test(location.hash)) location.reload() }
+    window.addEventListener('hashchange', again)
+    return () => window.removeEventListener('hashchange', again)
+  }, [])
   useEffect(() => {
     if (asked || s.link !== 'ok' || !Object.keys(views).length) return
-    const [, kind, id, own] = /^#(case|play)=([\w-]+)(?:&board=(own-\w+))?$/.exec(location.hash) ?? []
+    const [, kind, id, own] = /^#(case|play|board)=([\w-]+)(?:&board=(own-\w+))?$/.exec(location.hash) ?? []
     setAsked(true)
     if (!id) return
     if (kind === 'play') return void play(id)
+    if (kind === 'board') {
+      if (!isOwn(id) || views[id]) return void work(id)
+      return dispatch({ type: 'notice', text: 'That board was read from somebody’s own file and is kept only in the browser it was opened in. Bring the KiCad file here to open it.' })
+    }
     onBench(own ?? null)
     api.get(id).then(async (found) => {
       const board = views[found.board] ?? (await api.board(found.board))
       dispatch({ type: 'opening', board })
       dispatch({ type: 'opened', file: found, tips: false, from: null })
     }, () => dispatch({ type: 'notice', text: 'That case is no longer on the bench. Open a new one.' }))
-  }, [asked, s.link, views, dispatch, play])
+  }, [asked, s.link, views, dispatch, play, work])
 }

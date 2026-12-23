@@ -6,7 +6,7 @@ import { Figure } from '../suspects/Figure'
 import { clueReading } from '../clues/Slips'
 import css from './Docket.module.css'
 
-/** The verdict slides in as a docket: the finding, what supports it, who was ruled out, and the player's decision. */
+/** The verdict slides in as a docket: the finding, what supports it, what was ruled out, and the person's decision. */
 export function Docket() {
   const { s, dispatch, decide, swap } = useGame()
   const [refusing, setRefusing] = useState(false)
@@ -24,7 +24,7 @@ export function Docket() {
   const back = () => dispatch({ type: 'ending', ending: null })
   return (
     <div className={css.wrap}>
-      <section ref={box} className={css.docket} role="dialog" aria-modal="true" aria-label={solved ? 'Verdict' : 'Findings'} tabIndex={-1}
+      <section ref={box} className={css.docket} role="dialog" aria-modal="true" aria-label={solved ? 'Result' : 'Findings'} tabIndex={-1}
         onKeyDown={(e) => {
           if (e.key !== 'Enter' || refusing || (e.target as Element).closest('button, textarea')) return
           e.preventDefault()
@@ -33,11 +33,11 @@ export function Docket() {
         }}>
         <Tape at="left" /><Tape at="right" />
         <Close onClick={back} label="Back to the bench" />
-        <p className={css.kind}>{solved ? 'Verdict' : 'Findings'} <b>{file.number}</b></p>
+        <p className={css.kind}>{solved ? 'Result' : 'Findings'} <b>{file.number}</b></p>
         <header>
           {who && <Figure kind={who.kind} value={who.value} name={keyOf(who.part)} />}
           <div>
-            <h2>{solved ? v.label : 'Not solved'}</h2>
+            <h2>{solved ? v.label : 'No single cause yet'}</h2>
             <p>{solved ? <><b>{percent(v.p)}</b> likely after {file.clues.length} {file.clues.length === 1 ? 'reading' : 'readings'}.</> : <Plain text={v.reason} />}</p>
           </div>
         </header>
@@ -51,7 +51,7 @@ export function Docket() {
             <h3>{solved ? 'Ruled out' : 'Still possible'}</h3>
             <p className={css.refs}>
               {(solved ? out.map((q) => q.part!) : v.remaining.length ? v.remaining : ['Something not on this list']).map((r) => <span key={r} data-out={solved || undefined}>{r}</span>)}
-              {solved && !out.length && 'Nobody completely.'}
+              {solved && !out.length && 'Nothing completely.'}
             </p>
           </div>
         </div>
@@ -70,7 +70,7 @@ export function Docket() {
           </div>
         ) : (
           <div className={css.acts}>
-            <button className={css.main} onClick={() => void decide(false)}>{file.simulated ? 'Close it and see the truth' : 'Close it as not solved'}<Key>Enter</Key></button>
+            <button className={css.main} onClick={() => void decide(false)}>{file.simulated ? 'Close it and show the real fault' : 'Close it without an answer'}<Key>Enter</Key></button>
             <button className={css.plain} onClick={back}>Back to the bench</button>
           </div>
         )}

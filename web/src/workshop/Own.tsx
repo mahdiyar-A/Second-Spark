@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react'
 import { api, ApiError } from '../api/client'
 import { forgetBoard, keepBoard } from '../api/packs'
-import type { BoardBuilt, BoardPlan, BoardRead, BoardView, Feeder } from '../api/types'
+import type { BoardBuilt, BoardPlan, BoardRead, Feeder } from '../api/types'
 import { BoardPicture } from '../board/BoardArt'
 import { useGame } from '../case/game'
 import { Tape } from '../ui/bits'
@@ -11,21 +11,21 @@ import { OwnMap, SUPPLY, INKS } from './OwnMap'
 import { MOST_BYTES, slim, wrongFile } from './slim'
 import css from './Own.module.css'
 
-const said = (error: unknown) => error instanceof ApiError ? error.message : 'Something went wrong while reading this file. Try it once more.'
+const said = (error: unknown) => error instanceof ApiError ? error.message : 'Something went wrong while reading this file. Try once more.'
 const text = (n: number) => String(n)
 
 /** Hand in a design file, check what the bench made of it, and use the board like any other. */
-export function Own({ onFix }: { onFix: (id: string) => void }) {
+export function Own() {
   const [read, setRead] = useState<BoardRead | null>(null)
-  const [done, setDone] = useState<{ id: string; view: BoardView; built?: BoardBuilt } | null>(null)
+  const [done, setDone] = useState<BoardBuilt | null>(null)
   const step = done ? 'done' : read ? 'check' : 'start'
   useEffect(() => { document.querySelector('[data-top]')?.scrollTo(0, 0) }, [step]) // each step starts at its top on a phone
-  if (done) return <Ready {...done} onFix={() => onFix(done.id)} onBack={() => { setDone(null); setRead(null) }} />
-  if (read) return <Check read={read} onBack={() => setRead(null)} onDone={(built) => setDone({ id: built.card.id, view: built.view, built })} />
-  return <HandIn onRead={setRead} onPick={(id, view) => setDone({ id, view })} />
+  if (done) return <Ready built={done} onBack={() => { setDone(null); setRead(null) }} />
+  if (read) return <Check read={read} onBack={() => setRead(null)} onDone={setDone} />
+  return <HandIn onRead={setRead} />
 }
 
-function HandIn({ onRead, onPick }: { onRead: (read: BoardRead) => void; onPick: (id: string, view: BoardView) => void }) {
+function HandIn({ onRead }: { onRead: (read: BoardRead) => void }) {
   const { dispatch } = useGame()
   const [busy, setBusy] = useState('')
   const [problem, setProblem] = useState('')
@@ -97,17 +97,18 @@ function HandIn({ onRead, onPick }: { onRead: (read: BoardRead) => void; onPick:
           <h2>Why a file, and not a photo?</h2>
           <p>A photo shows the parts, but not which pins are joined under them. The design file knows every connection, so the bench can work out what each reading should be.</p>
           <p><b>Where to find it:</b> many boards publish theirs. Look on the maker's page or GitHub for a KiCad file ending in .kicad_pcb.</p>
-          <p className={css.nofile}><b>No file?</b> <button className={desk.link} onClick={() => dispatch({ type: 'desk', desk: 'compare' })}>Compare it with a working board</button> or <button className={desk.link} onClick={() => dispatch({ type: 'desk', desk: 'repair' })}>pick the closest popular board</button></p>
+          <p><b>What happens to it:</b> it is kept in this browser. The server gets a copy to work on while you use the board, holds it in memory and does not save the file.</p>
+          <p className={css.nofile}><b>No file?</b> <button className={desk.link} onClick={() => dispatch({ type: 'desk', desk: 'compare' })}>Compare it with a working board</button> or <button className={desk.link} onClick={() => dispatch({ type: 'desk', desk: 'library' })}>look for a similar one in the drawer</button></p>
         </section>
-        <Kept onPick={onPick} />
+        <Kept />
       </div>
       <p className="sr" role="status">{busy}</p>
     </div>
   )
 }
 
-function Kept({ onPick }: { onPick: (id: string, view: BoardView) => void }) {
-  const { s, dispatch } = useGame()
+function Kept() {
+  const { s, dispatch, work } = useGame()
   const [sure, setSure] = useState<string | null>(null)
   if (!s.own.length) return null
   const remove = (id: string) => {
@@ -124,7 +125,7 @@ function Kept({ onPick }: { onPick: (id: string, view: BoardView) => void }) {
           const name = s.boards.find((b) => b.id === id)?.name ?? 'Your board'
           return (
             <li key={id}>
-              <button className={css.use} onClick={() => onPick(id, s.views[id])}><BoardPicture board={s.views[id]} /><b>{name}</b></button>
+              <button className={css.use} onClick={() => void work(id)} aria-label={`Put ${name} on the bench`}><BoardPicture board={s.views[id]} /><b>{name}</b></button>
               <button className={desk.link} onClick={() => remove(id)} onBlur={() => setSure(null)} aria-label={sure === id ? `Really remove ${name}` : `Remove ${name}`}>{sure === id ? 'Really remove' : 'Remove'}</button>
             </li>
           )
@@ -230,7 +231,7 @@ function Check({ read, onBack, onDone }: { read: BoardRead; onBack: () => void; 
         </div>
         <p role="alert" className={css.problem}>{problem}</p>
         <div className={css.row}>
-          <button className={desk.go} disabled={busy}>{busy ? 'Working out its readings' : 'This is right, put it on the bench'}</button>
+          <button className={desk.go} disabled={busy}>{busy ? 'Working out its readings' : 'This is right'}</button>
           <button type="button" className={desk.link} onClick={onBack}>Use another file</button>
         </div>
       </form>
@@ -238,24 +239,27 @@ function Check({ read, onBack, onDone }: { read: BoardRead; onBack: () => void; 
   )
 }
 
-/** The board is known. Three things to do with it. */
-function Ready({ id, view, built, onFix, onBack }: { id: string; view: BoardView; built?: BoardBuilt; onFix: () => void; onBack: () => void }) {
-  const { s, open, tinker } = useGame()
+/** The board is known, and the bench is the next step. */
+function Ready({ built, onBack }: { built: BoardBuilt; onBack: () => void }) {
+  const { work } = useGame()
+  const { view, card, suspects, tests } = built
+  const [going, setGoing] = useState(false)
   const head = useRef<HTMLHeadingElement>(null)
   useEffect(() => head.current?.focus({ preventScroll: true }), [])
+  const go = () => {
+    setGoing(true)
+    void work(card.id).finally(() => setGoing(false))
+  }
   return (
     <div className={css.ready}>
       <figure className={css.bag}><Tape at="top" /><BoardPicture board={view} title={view.name} /></figure>
       <section className={desk.paper}>
         <Tape at="right" />
         <h2 ref={head} tabIndex={-1}>{view.name} is ready.</h2>
-        <p>{built ? `The bench can test ${built.suspects} of its parts with ${built.tests} different readings. ` : ''}It is kept in this browser, and it now has a place in the tray too.</p>
-        <ul className={css.jobs}>
-          <li><button className={desk.go} disabled={s.opening} onClick={() => void open({ board: id, mode: 'practice' }, null)}>{s.opening ? 'Opening' : 'Solve a hidden fault on it'}</button><span>A simulated fault, so you learn your board before you need to.</span></li>
-          <li><button className={desk.plain} onClick={() => tinker(view)}>Break it on purpose</button><span>Damage a part and see which readings change.</span></li>
-          <li><button className={desk.plain} onClick={onFix}>Fix the real one</button><span>You measure the board in your hands, the bench tells you where.</span></li>
-        </ul>
-        <button className={desk.link} onClick={onBack}>Back to your files</button>
+        <p>The bench knows {view.parts.length} parts and {view.nets.length} lines on it. With a meter it can tell faults in {suspects} of the parts apart, using {tests} different readings.</p>
+        <p>Its healthy values are worked out from the file, not measured on a real board. If one looks wrong to you, trust your data sheet.</p>
+        <button className={desk.go} disabled={going} onClick={go}>{going ? 'Bringing it over' : 'Put it on the bench'}</button>
+        <p className={css.after}>It also lies in the drawer now, under Yours. It is kept in this browser only. <button className={desk.link} onClick={onBack}>Upload another file</button></p>
       </section>
     </div>
   )

@@ -19,7 +19,7 @@ function useDebrief(id: string) {
   return got?.id === id ? got.look : null
 }
 
-const GRADES = { sharp: 'Sharp', fine: 'Fine', slow: 'Slow' }
+const GRADES = { sharp: 'Told a lot', fine: 'Told some', slow: 'Told little' }
 
 /** One printable sheet with the whole case on it. */
 export function CaseFile() {
@@ -32,18 +32,18 @@ export function CaseFile() {
   const look = useDebrief(file.id)
   const truth = end.truth
   const headline = end.correct
-    ? `${truth?.label ?? file.verdict.label}. You found it.`
+    ? `${truth?.label ?? file.verdict.label}. That is what your readings showed.`
     : truth && !end.accepted && truth.part && truth.part === file.verdict.part ? `The readings were right. ${truth.label}.`
     : truth ? (end.accepted ? `It was not ${file.verdict.part}. ${truth.label}.` : `${truth.label}.`)
-      : end.accepted ? `${file.verdict.label}.` : 'Closed without a verdict.'
+      : end.accepted ? `${file.verdict.label}.` : 'Closed without an answer.'
   const known = truth && file.suspects.find((q) => q.part === truth.part)
   const passed = Boolean(truth?.part && !end.accepted && truth.part === file.verdict.part)
   const unknowable = Boolean(truth && !known && !end.accepted)
-  const stamp = end.correct ? 'Solved' : end.accepted && !file.simulated ? 'Confirmed' : passed ? 'Not signed' : unknowable ? 'Left open' : 'Not solved'
+  const stamp = end.correct ? 'Fault found' : end.accepted && !file.simulated ? 'Confirmed' : passed ? 'Not signed' : unknowable ? 'Left open' : 'Not found'
   const told = !end.correct && truth ? known?.evidence.length === 0 || known === undefined : false
   const better = !end.correct && truth ? file.next[0] ?? file.tests[0] : undefined
   const plan = end.planner_tests
-  const pace = plan === null ? null : end.tests_used < plan ? `${plan - end.tests_used} fewer than the bench planner needed.` : end.tests_used === plan ? 'The same number the bench planner needed.' : `The bench planner did it in ${plan}.`
+  const pace = plan === null ? null : end.tests_used < plan ? `The bench's own plan would have taken ${plan}.` : end.tests_used === plan ? 'As many as the bench\'s own plan.' : `The bench's own plan would have taken ${plan}.`
   const coach = !look && s.coach && s.coach.text !== end.lesson ? s.coach : null
   return (
     <div className={css.wrap} data-quiet={!(end.correct || unknowable) || undefined}>
@@ -90,21 +90,21 @@ export function CaseFile() {
           </div>
         </div>
         <section className={css.lesson}>
-          <h3>What this one teaches</h3>
+          <h3>What to remember</h3>
           <p><Plain text={end.lesson} /></p>
           {coach && <p>{coach.text} <small>({writtenBy(coach.source)})</small></p>}
           {unknowable && <p>No meter reading on this bench can show this fault. Leaving the case open was the right call.</p>}
           {told && !unknowable && <p>None of the readings above touched {truth?.part ?? 'the real cause'} directly.</p>}
-          {better && !unknowable && !passed && <p>The next useful test would have been: <b>{better.label}</b></p>}
+          {better && !unknowable && !passed && <p>The next useful reading would have been: <b>{better.label}</b></p>}
         </section>
         {look?.text && (
           <section className={css.lesson}>
-            <h3>Looking back at your choices</h3>
+            <h3>Which readings helped most</h3>
             <p>{look.text} <small>({writtenBy(look.source)})</small></p>
           </section>
         )}
         <footer>
-          <button className={css.main} onClick={leave}>Next case<Key>Enter</Key></button>
+          <button className={css.main} onClick={leave}>Back to the boards<Key>Enter</Key></button>
           <button className={css.plain} onClick={() => print()}>Print this sheet</button>
           <button className={css.plain} onClick={() => dispatch({ type: 'ending', ending: null })}>Look at the bench again</button>
         </footer>

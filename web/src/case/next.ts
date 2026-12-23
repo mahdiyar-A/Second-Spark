@@ -24,17 +24,17 @@ export function nextMove(s: State): NextMove {
     return { kind: 'wait', ...blank, title: `A new ${file.outcome?.truth?.part ?? 'part'} is fitted. Switching on.`, detail: 'Watch the current find its way through the board.' }
   }
   if (file.closed_at) {
-    return { kind: 'file', title: 'This case is closed.', detail: 'The case file has every reading and the lesson.', button: 'Open the case file', test: null }
+    return { kind: 'file', title: 'This case is closed.', detail: 'The case file has every reading and the cause.', button: 'Open the case file', test: null }
   }
   const test = currentTest(s)
   if (s.step === 'flying' || s.step === 'measuring') {
     const probed = test && isProbed(test.type)
     return { kind: 'wait', ...blank, test, title: s.step === 'flying' && probed ? 'Probes on the way.' : 'Hold still. Reading.', detail: test?.label ?? '' }
   }
-  if (s.step === 'saving') return { kind: 'wait', ...blank, test, title: 'Weighing it against every suspect.' }
+  if (s.step === 'saving') return { kind: 'wait', ...blank, test, title: 'Weighing it against every part.' }
   if (s.step === 'read' && s.reading) {
     return {
-      kind: 'keep', test, button: 'Keep this clue',
+      kind: 'keep', test, button: 'Keep this reading',
       title: answer(test, showReading(test, s.reading.display)),
       detail: !test ? '' : s.reading.value === null ? `OL means no path at all. A healthy board reads ${test.healthy}.` : test.input === 'choice' ? `On a healthy board: ${test.healthy}.` : `A healthy board reads ${test.healthy}.`,
     }
@@ -49,10 +49,10 @@ export function nextMove(s: State): NextMove {
   }
   const v = file.verdict
   if (v.state === 'solved') {
-    return { kind: 'verdict', test: null, button: 'Read the verdict', title: 'You have enough to name the part.', detail: `${v.label}: ${percent(v.p)}.` }
+    return { kind: 'verdict', test: null, button: 'See the result', title: 'You have enough to name the part.', detail: `${v.label}: ${percent(v.p)}.` }
   }
   if (v.state === 'not_solved' || !test) {
-    return { kind: 'verdict', test: null, button: 'Read the findings', title: 'No test left would settle it.', detail: 'See what is known and what is still open.' }
+    return { kind: 'verdict', test: null, button: 'See what is known', title: 'No test left would settle it.', detail: 'See what is known and what is still open.' }
   }
   if (test.powered && !file.safety.confirmed) {
     return {

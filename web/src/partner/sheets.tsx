@@ -66,7 +66,7 @@ function Pen({ label, hint, button, busy, onSend, hand }: { label: string; hint:
   )
 }
 
-/** The owner only knows what they saw. When an answer settles something, it becomes a clue. */
+/** The owner only knows what they saw. When an answer settles something, it counts like a reading. */
 export function OwnerSheet() {
   const { s, dispatch, once } = useGame()
   const { lines, say } = useBook('owner')
@@ -90,10 +90,10 @@ export function OwnerSheet() {
     if (!answered) say(line('them', 'One moment, the meter is still busy. Ask again when it is done.'))
     setBusy(false)
   }
-  if (file.closed_at) return <Sheet title="Ask the owner" kind="owner"><p>The case is closed and the owner has gone home.</p></Sheet>
+  if (file.closed_at) return <Sheet title="Ask the owner" kind="owner"><p>This one is closed, so there is nobody left to ask.</p></Sheet>
   return (
     <Sheet title="Ask the owner" kind="owner">
-      <p className={css.intro}>They know what they saw, not what broke. The owner is simulated.</p>
+      <p className={css.intro}>The owner is simulated. They tell you what they saw, not what broke.</p>
       <Lines lines={lines} them="Owner" busy={busy ? 'Thinking back' : ''}>
         <div className={css.line} data-who="them"><b>Owner</b><p>{file.complaint}</p></div>
       </Lines>

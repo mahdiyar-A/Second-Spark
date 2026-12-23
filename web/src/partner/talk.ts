@@ -7,7 +7,8 @@ const books = new Map<string, Line[]>()
 export const book = (sheet: string, key: string) => books.get(`${sheet} ${key}`) ?? []
 export const write = (sheet: string, key: string, lines: Line[]) => { books.set(`${sheet} ${key}`, lines.slice(-24)) }
 
-export const writtenBy = (source: string) => (source === 'rule-based' ? 'written by fixed rules' : `written by ${source}, then checked`)
+/** Some answers are looked up or worked out rather than written, and say so themselves. */
+export const writtenBy = (source: string) => (source === 'rule-based' ? 'written by fixed rules' : /^(looked up|worked out)/.test(source) ? source : `written by ${source}, then checked`)
 
 const QUESTIONS: Record<string, string> = {
   dark: 'Does the power light come on?', no_run: 'Does your program start?', no_usb: 'Does your computer see it?', no_sensor: 'Does the sensor answer?',
@@ -21,11 +22,11 @@ export function questions(board: BoardView, file: CaseView): string[] {
   return board.symptoms.filter((q) => !known.has(q.id) && QUESTIONS[q.id]).map((q) => QUESTIONS[q.id]).slice(0, 4)
 }
 
-/** Says who a new clue moved, in words. */
+/** Says what a new observation changed, in words. */
 export function moved(file: CaseView, percent: (p: number) => string): string {
   const best = [...(file.clues.at(-1)?.moves ?? [])].sort((a, b) => Math.abs(b.after - b.before) - Math.abs(a.after - a.before))[0]
-  if (!best || Math.abs(best.after - best.before) < 0.005) return 'Logged as a clue. It moved nobody much.'
-  return `Logged as a clue. ${best.part ?? 'Something else'} went from ${percent(best.before)} to ${percent(best.after)}.`
+  if (!best || Math.abs(best.after - best.before) < 0.005) return 'Noted. It changed little.'
+  return `Noted. ${best.part ?? 'Something else'} went from ${percent(best.before)} to ${percent(best.after)}.`
 }
 
-export const STAMPS: Record<Theory['state'], string> = { fits: 'Holds up', shaky: 'Shaky', contradicted: 'Contradicted', unread: 'Not clear yet' }
+export const STAMPS: Record<Theory['state'], string> = { fits: 'Holds up', shaky: 'Weak', contradicted: 'Contradicted', unread: 'Not clear yet' }

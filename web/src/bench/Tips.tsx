@@ -6,9 +6,9 @@ import css from './Tips.module.css'
 type Side = 'below' | 'right' | 'left' | 'above'
 const TIPS: { anchor: string; side: Side; small: Side; text: string }[] = [
   { anchor: 'job', side: 'below', small: 'above', text: 'Start here. This slip always holds the one next step.' },
-  { anchor: 'lineup', side: 'right', small: 'above', text: 'The suspects. The taller one stands, the more likely it failed.' },
-  { anchor: 'job', side: 'below', small: 'above', text: 'There is your reading. Keep it, then watch who grows and who shrinks.' },
-  { anchor: 'clues', side: 'above', small: 'above', text: 'Kept clues hang here. Press one to trace who it points at.' },
+  { anchor: 'lineup', side: 'right', small: 'above', text: 'The suspects. The taller a part stands, the more likely it failed.' },
+  { anchor: 'job', side: 'below', small: 'above', text: 'There is your reading. Keep it, and see which causes become more likely.' },
+  { anchor: 'clues', side: 'above', small: 'above', text: 'Readings you keep hang here. Press one to see which part it points at.' },
 ]
 
 /** Four flags pinned to the things they talk about, for the first case only. */

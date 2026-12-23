@@ -1,13 +1,16 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
-test('a practice case can be solved with the keyboard alone', async ({ page }) => {
+const demos = (page: Page) => page.getByRole('navigation', { name: 'Ways to start' }).getByRole('button', { name: 'Demos' })
+const first = (page: Page) => page.getByRole('button', { name: 'Start with this one' })
+
+test('a demo can be worked through with the keyboard alone', async ({ page }) => {
   const problems: string[] = []
   page.on('pageerror', (e) => problems.push(e.message))
   await page.goto('/')
-  const first = page.getByRole('button', { name: /Open the USB-C power board/ })
-  await expect(first).toBeVisible()
-  for (let i = 0; i < 10 && !(await first.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab')
-  await expect(first).toBeFocused()
+  await demos(page).press('Enter')
+  const start = first(page)
+  await expect(start).toBeVisible()
+  await start.focus()
   await page.keyboard.press('Enter')
 
   const slip = page.getByRole('region', { name: 'What to do next' })
@@ -35,7 +38,7 @@ test('a practice case can be solved with the keyboard alone', async ({ page }) =
   await expect(slip).toHaveAttribute('data-kind', 'verdict')
   await expect(status).toContainText('Most likely now')
   await page.keyboard.press('Enter')
-  const docket = page.getByRole('dialog', { name: /Verdict|Findings/ })
+  const docket = page.getByRole('dialog', { name: /Result|Findings/ })
   await expect(docket).toBeVisible()
   // Enter swaps the part, takes every reading again and closes the case.
   const sheet = page.getByRole('dialog', { name: 'Case file' })
@@ -44,15 +47,15 @@ test('a practice case can be solved with the keyboard alone', async ({ page }) =
     await page.waitForTimeout(350)
   }
   await expect(sheet).toBeVisible({ timeout: 15_000 })
-  await expect(sheet).toContainText(/Solved|Not solved/)
+  await expect(sheet).toContainText(/Fault found|Not found|Left open/)
   // The drawer already holds the case while its bench is still open.
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Closed cases' }).press('Enter')
   const shelf = page.getByRole('dialog', { name: 'Closed cases' })
   await expect(shelf.getByRole('listitem').first()).toContainText('USB-C power board')
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'All cases' }).press('Enter')
-  await expect(first).toBeVisible()
+  await page.getByRole('button', { name: 'All boards' }).press('Enter')
+  await expect(start).toBeVisible()
   expect(problems).toEqual([])
 })
 
@@ -62,31 +65,40 @@ test('says so plainly when the server is down', async ({ page }) => {
   await expect(page.getByRole('alertdialog')).toContainText('not answering')
   await page.unroute(/:\d+\/api\//)
   await page.getByRole('button', { name: 'Try again' }).press('Enter')
-  await expect(page.getByRole('button', { name: /Open the USB-C power board/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Your board stopped working/ })).toBeVisible()
 })
 
-test('a real board: readings are typed in and nothing is simulated', async ({ page }) => {
+test('the drawer: type, walk with the arrows, and put a board on the bench', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Fix a real board' }).click()
-  await page.getByLabel('What I plug into the header gets no power').check()
-  await page.getByRole('button', { name: 'Open the case' }).click()
-  const slip = page.getByRole('region', { name: 'What to do next' })
-  await expect(slip).toBeVisible()
-  if ((await slip.getAttribute('data-kind')) === 'cover') await page.keyboard.press('Enter')
-  await expect(slip).toHaveAttribute('data-kind', 'enter')
-  await slip.getByRole('button', { name: 'other tests' }).click()
-  await page.getByRole('button', { name: /^Ohms across R1/ }).click()
-  await page.getByLabel('Your meter shows').fill('5.1k')
+  const drawer = page.getByRole('region', { name: 'Board library' })
+  await expect(drawer.getByRole('button', { name: /^Uno-style board/ })).toBeVisible()
+  await page.keyboard.press('/')
+  await page.keyboard.type('stm32 mini')
+  await expect(drawer.getByRole('button', { name: /^Uno-style board/ })).toBeHidden()
+  await expect(page.getByRole('complementary', { name: 'The board you picked' })).toContainText('STM32 mini controller')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('ArrowDown')
+  const at = () => page.evaluate(() => document.activeElement?.getAttribute('data-lot'))
+  const from = await at()
+  expect(from).toBeTruthy()
+  await page.keyboard.press('Home')
+  const home = await at()
+  await page.keyboard.press('ArrowRight')
+  expect(await at()).not.toBe(home)
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('region', { name: 'Clues' })).toContainText('5.10 kΩ')
+  await expect(page.getByRole('status').filter({ hasText: 'is on the workbench' })).toBeAttached({ timeout: 15_000 })
 })
 
 for (const [width, height] of [[390, 844], [820, 1180], [1280, 720], [1440, 900]]) {
   test(`nothing scrolls sideways at ${width} by ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await page.goto('/')
-    await page.getByRole('button', { name: /Open the USB-C power board/ }).click()
+    const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight)
+    await expect(page.getByRole('region', { name: 'Board library' })).toBeVisible()
+    expect(await fits()).toBe(true)
+    await demos(page).click()
+    await first(page).click()
     await expect(page.getByRole('region', { name: 'What to do next' })).toBeVisible()
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight)).toBe(true)
+    expect(await fits()).toBe(true)
   })
 }

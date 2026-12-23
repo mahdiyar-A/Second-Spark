@@ -1,7 +1,7 @@
 import { inUse, packOf } from './packs'
 import type {
-  BoardBuilt, BoardCard, BoardRead, BoardView, Breakable, Broken, CaseView, Challenge, ClosedCase, Coach, Compared,
-  Debrief, Interview, NewCase, Order, Pack, Pair, Parsed, Reading, Theory, Value,
+  Answer, BoardBuilt, BoardCard, BoardRead, BoardView, Breakable, Broken, CaseView, Challenge, ClosedCase, Coach, Compared,
+  Checked, Debrief, Found, Interview, NewCase, Notes, Pack, Pair, Parsed, Question, Reading, ShelfBoard, Spot, Taken, Theory, Value,
 } from './types'
 
 /** `status` 0 means the server could not be reached at all. */
@@ -33,7 +33,7 @@ async function send<T>(method: string, path: string, body?: unknown, own = false
   throw new ApiError(response.status, detail)
 }
 
-/** A server that has never met the player's own board answers 428. It gets the board from this browser and is asked again. */
+/** A server that has never met the person's own board answers 428. It gets the board from this browser and is asked again. */
 async function call<T>(method: string, path: string, body?: Record<string, unknown>): Promise<T> {
   for (let left = 3; ; left--) {
     try {
@@ -79,7 +79,13 @@ export const api = {
   buildBoard: (pack: Pack) => call<BoardBuilt>('POST', '/boards/build', { ...pack }),
   compare: (points: Pair[]) => call<Compared>('POST', '/compare', { points }),
 
-  order: (text: string) => call<Order>('POST', '/cases/order', { text }),
+  library: () => call<ShelfBoard[]>('GET', '/library'),
+  findBoard: (text: string) => call<Found>('POST', '/library/find', { text }),
+  spots: (board: string) => call<Spot[]>('GET', `/boards/${seg(board)}/spots`),
+  check: (board: string, readings: Taken[], symptoms: string[] = []) => call<Checked>('POST', `/boards/${seg(board)}/check`, { readings, symptoms }),
+  askBoard: (board: string, question: Question) => call<Answer>('POST', `/boards/${seg(board)}/ask`, { ...question }),
+  notes: (board: string, readings: Taken[] = []) => call<Notes>('POST', `/boards/${seg(board)}/notes`, { readings }),
+
   interview: (id: string, text: string) => call<Interview>('POST', `/cases/${seg(id)}/interview`, { text }),
   theory: (id: string, text: string) => call<Theory>('POST', `/cases/${seg(id)}/theory`, { text }),
   ask: (id: string, text: string) => call<Coach>('POST', `/cases/${seg(id)}/ask`, { text }),

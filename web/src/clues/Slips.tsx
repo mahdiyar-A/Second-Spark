@@ -49,7 +49,7 @@ export function Slips() {
               )
             })}
           </ol>
-          {!file.closed_at && <button className={css.undo} onClick={() => void undo()} title="Peel off the last clue (U)">Undo last</button>}
+          {!file.closed_at && <button className={css.undo} onClick={() => void undo()} title="Peel off the last reading (U)">Undo last</button>}
         </>
       )}
     </section>

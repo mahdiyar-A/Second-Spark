@@ -1,5 +1,5 @@
-import { memo, useMemo } from 'react'
-import type { BoardView, Mask, Pad } from '../api/types'
+import { memo, useMemo, type ReactNode } from 'react'
+import type { BoardView, Mask, Pad, Track } from '../api/types'
 import { bodyBox, centre, chipFrame, joinOutline, lookOf, n, padHalf, passiveFrame, placeLabels } from './geometry'
 import { PartArt } from './PartArt'
 import { strokeText } from './strokes'
@@ -21,12 +21,19 @@ export function PadShape({ pad, fill, grow = 0, ...rest }: { pad: Pad; fill: str
   )
 }
 
+/** One path for each width of copper, so a board with thousands of tracks stays quick to draw. */
+export function strokes(tracks: Track[]): [number, string][] {
+  const by = new Map<number, string>()
+  for (const t of tracks) by.set(t.w, `${by.get(t.w) ?? ''}M${n(t.x1)} ${n(t.y1)}L${n(t.x2)} ${n(t.y2)}`)
+  return [...by]
+}
+
 /** Everything flat: laminate, mask, copper, pads and printing. */
 export const BoardBase = memo(function BoardBase({ board }: { board: BoardView }) {
   const outline = useMemo(() => joinOutline(board.outline), [board])
   const silk = useMemo(() => silkscreen(board), [board])
   const paint = TRACK[board.mask]
-  const line = (side: 'front' | 'back') => board.tracks.filter((t) => t.side === side)
+  const [front, back] = useMemo(() => (['front', 'back'] as const).map((side) => strokes(board.tracks.filter((t) => t.side === side))), [board])
   return (
     <g>
       <path d={outline} transform="translate(0.18 0.42)" fill="#5d5636" fillRule="evenodd" />
@@ -34,9 +41,9 @@ export const BoardBase = memo(function BoardBase({ board }: { board: BoardView }
       <path d={outline} fill={`url(#mask-${board.mask})`} fillRule="evenodd" />
       <path d={outline} fill="none" stroke="#fff" strokeWidth="0.1" opacity="0.28" />
       <g strokeLinecap="round" fill="none">
-        {line('back').map((t, i) => <path key={i} d={`M${n(t.x1)} ${n(t.y1)}L${n(t.x2)} ${n(t.y2)}`} stroke={paint.back} strokeWidth={t.w + 0.1} />)}
-        {line('front').map((t, i) => <path key={i} d={`M${n(t.x1)} ${n(t.y1)}L${n(t.x2)} ${n(t.y2)}`} stroke={paint.edge} strokeWidth={t.w + 0.16} />)}
-        {line('front').map((t, i) => <path key={i} d={`M${n(t.x1)} ${n(t.y1)}L${n(t.x2)} ${n(t.y2)}`} stroke={paint.front} strokeWidth={t.w} />)}
+        {back.map(([w, d]) => <path key={w} d={d} stroke={paint.back} strokeWidth={w + 0.1} />)}
+        {front.map(([w, d]) => <path key={w} d={d} stroke={paint.edge} strokeWidth={w + 0.16} />)}
+        {front.map(([w, d]) => <path key={w} d={d} stroke={paint.front} strokeWidth={w} />)}
       </g>
       {board.vias.map(([x, y, d], i) => (
         <g key={i}>
@@ -60,6 +67,9 @@ export const BoardBase = memo(function BoardBase({ board }: { board: BoardView }
     </g>
   )
 })
+
+/** `bare` parts sit on the other side: only their pins come through. */
+type Bare = ReadonlySet<string>
 
 function silkscreen(board: BoardView): string {
   let d = ''
@@ -103,10 +113,11 @@ function silkscreen(board: BoardView): string {
   return d
 }
 
-export const BoardShadows = memo(function BoardShadows({ board }: { board: BoardView }) {
+export const BoardShadows = memo(function BoardShadows({ board, bare }: { board: BoardView; bare?: Bare }) {
   return (
     <g fill="#04100d">
       {board.parts.map((part) => {
+        if (bare?.has(part.ref)) return null
         const b = bodyBox(part, board)
         const h = { passive: 0.16, chip: 0.24, header: 0.55, usb: 0.55, tact: 0.5, slide: 0.4, crystal: 0.22, box: 0.3 }[lookOf(part)]
         return (
@@ -120,12 +131,12 @@ export const BoardShadows = memo(function BoardShadows({ board }: { board: Board
   )
 })
 
-export const BoardParts = memo(function BoardParts({ board }: { board: BoardView }) {
-  return <g>{board.parts.map((part) => <PartArt key={part.ref} part={part} board={board} />)}</g>
+export const BoardParts = memo(function BoardParts({ board, bare }: { board: BoardView; bare?: Bare }) {
+  return <g>{board.parts.filter((part) => !bare?.has(part.ref)).map((part) => <PartArt key={part.ref} part={part} board={board} />)}</g>
 })
 
 /** A whole board as one picture, used in the intake tray and the case file. */
-export const BoardPicture = memo(function BoardPicture({ board, className, title, mark }: { board: BoardView; className?: string; title?: string; mark?: string | null }) {
+export const BoardPicture = memo(function BoardPicture({ board, className, title, mark, bare, children }: { board: BoardView; className?: string; title?: string; mark?: string | null; bare?: Bare; children?: ReactNode }) {
   const m = 1.6
   const marked = board.parts.find((p) => p.ref === mark)
   const [mx, my] = marked ? centre(marked) : [0, 0]
@@ -134,8 +145,9 @@ export const BoardPicture = memo(function BoardPicture({ board, className, title
     <svg className={className} viewBox={`${-m} ${-m} ${board.width + 2 * m} ${board.height + 2 * m}`} role={title ? 'img' : undefined}
       aria-label={title} aria-hidden={title ? undefined : true}>
       <BoardBase board={board} />
-      <BoardShadows board={board} />
-      <BoardParts board={board} />
+      <BoardShadows board={board} bare={bare} />
+      <BoardParts board={board} bare={bare} />
+      {children}
       {marked && <path d={`M${mx - r} ${my + r * 0.2}C${mx - r * 1.05} ${my - r * 1.2} ${mx + r * 1.1} ${my - r * 1.15} ${mx + r} ${my}S${mx - r * 0.7} ${my + r * 1.3} ${mx - r * 0.86} ${my - r * 0.3}`} fill="none" stroke="#ff4b2e" strokeWidth="0.55" strokeLinecap="round" />}
     </svg>
   )

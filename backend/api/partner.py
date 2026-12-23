@@ -101,7 +101,7 @@ def ask(case_id: str, said: Said, db: Store) -> dict:
 
 
 def _draw(pred, family: str | None, difficulty: str | None) -> Truth:
-    """A random fault of the right family. Nobody sees it: not the player, and not the model."""
+    """A random fault of the right family. Nobody sees it: not the person, and not the model."""
     from backend.engine.bench import Bench
 
     if family is None and difficulty is None:

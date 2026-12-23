@@ -1,12 +1,13 @@
 import type { CaseView } from '../api/types'
 
-export type Kind = 'open' | 'clue' | 'swap' | 'retest' | 'closed' | 'copy' | 'back'
+export type Kind = 'open' | 'clue' | 'swap' | 'retest' | 'closed' | 'copy' | 'back' | 'note' | 'symptom'
 
 /** One saved moment of a case. `caseId` is a copy on the server that nothing else ever changes. */
 export interface Step {
   id: string; caseId: string; parent: string | null; kind: Kind; label: string; name?: string
   top: string; p: number; clues: number; at: string
   mark: string // what was known then, to tell whether two moments are the same
+  state?: unknown // the workbench keeps everything in the step itself, not on the server
 }
 export interface Thread { key: string; board: string; number: string; complaint: string; current: string; steps: Step[] }
 
@@ -26,11 +27,11 @@ export const markOf = (file: Pick<CaseView, 'clues' | 'fix' | 'closed_at'>) => [
 const VALUES: Record<string, string> = { yes: 'Yes', no: 'No', none: 'None', gone: 'No short', still: 'Still short' }
 const RESULTS = { waiting: '', works: 'it works', mixed: 'one is still off', still_bad: 'no better' }
 
-/** What happened between the step the player was on and the case as it is now. */
+/** What happened between the step the person was on and the case as it is now. */
 export function describe(file: CaseView, from?: Step): { kind: Kind; label: string } {
   if (!from) return file.clues.length || file.fix || file.closed_at ? { kind: 'open', label: 'Picked up here' } : { kind: 'open', label: 'Case opened' }
   const [, fix, end] = from.mark.split('~')
-  if (file.closed_at && !end) return { kind: 'closed', label: file.outcome?.correct ? 'Case solved' : 'Case closed' }
+  if (file.closed_at && !end) return { kind: 'closed', label: file.outcome?.correct ? 'Fault found' : 'Case closed' }
   if (file.fix && `${file.fix.part}:${file.fix.result}` !== fix) {
     return file.fix.result === 'waiting' ? { kind: 'swap', label: `Swapped ${file.fix.part}` } : { kind: 'retest', label: `Measured again: ${RESULTS[file.fix.result]}` }
   }
@@ -42,7 +43,7 @@ export function describe(file: CaseView, from?: Step): { kind: Kind; label: stri
 
 export const stepOf = (t: Thread, id = t.current) => t.steps.find((q) => q.id === id)
 
-/** A stored step for this very moment: one the player came from, or one that was already tried from here. */
+/** A stored step for this very moment: one the person came from, or one that was already tried from here. */
 export function twin(t: Thread, mark: string): Step | undefined {
   const here = stepOf(t)
   for (let at = here; at; at = at.parent ? stepOf(t, at.parent) : undefined) if (at.mark === mark) return at
@@ -101,7 +102,7 @@ export function layout(t: Thread): { cells: Cell[]; rows: number; cols: number }
   return { cells, rows, cols: Math.max(0, ...cells.map((c) => c.col)) + 1 }
 }
 
-/** The few beads that fit in the corner: the row the player is on, the rows changed last, and the newest columns. */
+/** The few beads that fit in the corner: the row the person is on, the rows changed last, and the newest columns. */
 export function glimpse(all: Cell[], current: string, cols: number, rows: number): Cell[] {
   const here = all.find((c) => c.step.id === current)
   if (!here) return []

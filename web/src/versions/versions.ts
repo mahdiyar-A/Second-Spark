@@ -57,7 +57,7 @@ async function save(file: CaseView) {
   await clearOut()
 }
 
-/** Saves a step whenever the open case moves on. If saving fails, play goes on without it. */
+/** Saves a step whenever the open case moves on. If saving fails, work goes on without it. */
 export function useVersions(): void {
   const file = useGame().s.file
   useEffect(() => {
@@ -80,7 +80,7 @@ function download(name: string, data: unknown) {
 
 const LOST = 'The server no longer has that step. Steps are cleared there after a while.'
 
-/** What a player can do with saved steps. The stored copy itself is never played on, so it stays as it was. */
+/** What a person can do with saved steps. The stored copy itself is never worked on, so it stays as it was. */
 export function useSteps() {
   const { dispatch, once, s } = useGame()
   const { views, ending } = s

@@ -17,10 +17,10 @@ export interface Game {
   dispatch: Dispatch<Action>
   boot(): Promise<void>
   open(body: NewCase, from: (() => From) | null): Promise<void>
-  /** Describe the case you want, and get one like it. */
-  order(text: string): Promise<void>
-  /** Open the case a friend hid behind a code. */
+  /** Open a case from a shared link: a fault somebody else hid on a simulated board. */
   play(code: string, brief?: string): Promise<void>
+  /** Lay any board, from the library or your own, on the workbench. `from` is where its picture lies now. */
+  work(id: string, from?: () => From | null): Promise<void>
   /** Put a healthy board on the mat to break on purpose. */
   tinker(board: BoardView): void
   swap(part: string): Promise<void>
@@ -66,7 +66,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     else throw error
   }, [])
 
-  /** One request that changes the case at a time, so a double press cannot log a clue twice. */
+  /** One request that changes the case at a time, so a double press cannot log a reading twice. */
   const once = useCallback(async (work: () => Promise<void>) => {
     if (busy.current) return
     busy.current = true
@@ -114,17 +114,19 @@ export function GameProvider({ children }: { children: ReactNode }) {
     askCoach(file, 'next')
   }, [askCoach])
 
-  const order = useCallback((text: string) => once(async () => {
-    const got = await api.order(text)
-    await show(got.case, got.brief)
-  }), [once, show])
-
-  const play = useCallback((code: string, brief = 'A friend broke this board for you. Find out how.') => once(async () => show(await api.openPlant(code), brief)), [once, show])
+  const play = useCallback((code: string, brief = 'Somebody set up this fault for you. It is simulated.') => once(async () => show(await api.openPlant(code), brief)), [once, show])
 
   const tinker = useCallback((board: BoardView) => {
     onBench(board.id)
     dispatch({ type: 'break', board })
   }, [])
+
+  const work = useCallback((id: string, from?: () => From | null) => once(async () => {
+    onBench(id)
+    const board = now.current.views[id] ?? (await api.board(id))
+    dispatch({ type: 'view', view: board })
+    dispatch({ type: 'work', board, from: from?.() ?? null })
+  }), [once])
 
   const swap = useCallback((part: string) => once(async () => {
     const { file } = now.current
@@ -226,7 +228,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     if (dial === 'off') return dispatch({ type: 'notice', text: 'The dial is on OFF. Turn it to volts, ohms, continuity or diode.' })
     const found = matchTest(file.tests, board, dial, probes.red, probes.black)
     if (!found) {
-      return dispatch({ type: 'notice', text: 'That pair would not tell the suspects apart, so there is no reading for it. Try the marked pads.' })
+      return dispatch({ type: 'notice', text: 'A reading between those two would not narrow it down, so there is none to take. Try the marked pads.' })
     }
     if (found.test.powered && !file.safety.confirmed) {
       dispatch({ type: 'pick', testId: found.test.id })
@@ -271,7 +273,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const game = useMemo<Game>(() => ({
-    s, dispatch, boot, open, order, play, tinker, swap, retest, once, leave, primary, begin, landed, place, turn, log, undo, cover, decide, tellTips,
-  }), [s, boot, open, order, play, tinker, swap, retest, once, leave, primary, begin, landed, place, turn, log, undo, cover, decide, tellTips])
+    s, dispatch, boot, open, play, work, tinker, swap, retest, once, leave, primary, begin, landed, place, turn, log, undo, cover, decide, tellTips,
+  }), [s, boot, open, play, work, tinker, swap, retest, once, leave, primary, begin, landed, place, turn, log, undo, cover, decide, tellTips])
   return <Context value={game}>{children}</Context>
 }

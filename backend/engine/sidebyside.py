@@ -73,7 +73,7 @@ def _headline(rows: list[dict], odd: list[dict]) -> str:
     if not odd:
         return f"All {len(rows)} points match. The fault is somewhere you have not measured yet."
     first = odd[0]
-    more = f" {len(odd) - 1} more also differ." if len(odd) > 1 else ""
+    more = f" {len(odd) - 1} more also {'differs' if len(odd) == 2 else 'differ'}." if len(odd) > 1 else ""
     return f"Start at {first['name']}. {first['note']}{more}"
 
 

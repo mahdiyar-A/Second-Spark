@@ -1,6 +1,6 @@
 # Circuit facts and healthy readings, written by hand from the schematic and datasheets.
 name: STM32 bench controller
-blurb: The bigger sibling. Reset and boot buttons, a second light and four headers, so there are more places to hide.
+blurb: The bigger sibling. Reset and boot buttons, a second light and four headers, so more of it can fail.
 difficulty: 3
 minutes: 6
 mask: black

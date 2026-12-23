@@ -43,7 +43,7 @@
 .notes { padding: 8px 12px; background: #fff3cf; font-size: 15px; } .notes ul { margin: 3px 0 0; padding-left: 19px; }
 .ready { width: min(1120px, 100%); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 40px; }
 .bag { position: relative; margin: 0; padding: 22px; background: linear-gradient(120deg, #a6b4ba, #c5d0d4 40%, #9cabb1); border-radius: 4px; box-shadow: 0 10px 18px #14212a66, inset 0 0 0 1px #eaf1f2; rotate: -1.2deg; } .bag > svg { display: block; width: 100%; max-height: min(44dvh, 420px); }
-.jobs { margin: 14px 0 12px; padding: 0; list-style: none; display: grid; gap: 14px; } .jobs li { display: grid; grid-template-columns: 236px minmax(0, 1fr); align-items: center; gap: 18px; font-size: 15.5px; line-height: 1.35; } .jobs button { width: 100%; }
+.after { margin: 16px 0 0 !important; font-size: 15px !important; } .after button { min-height: 0; font-size: 15px; }
 
 @media (max-width: 960px) {
   .handin, .check, .ready { grid-template-columns: minmax(0, 1fr); height: auto; max-height: none; gap: 22px; }
@@ -55,6 +55,5 @@
   .scanner { padding: 22px 12px 14px; } .glass { flex-direction: column; gap: 12px; padding: 24px 20px; text-align: center; } .sheet { width: 74px; } .ask .row { justify-content: center; }
   .fields label.wide { grid-template-columns: 1fr; } .supply { grid-template-columns: 1fr 1fr 62px; }
   .regs fieldset { grid-template-columns: 1fr 1fr 44px; gap: 4px 8px; padding-bottom: 8px !important; border-bottom: 1px dashed #8fa0a7 !important; } .regs label:nth-of-type(3) { grid-column: 1; } .cut { grid-column: 3; grid-row: 1; width: 44px; height: 44px; }
-  .jobs li { grid-template-columns: 1fr; gap: 6px; }
 }
 @media (prefers-reduced-motion: reduce) { .beam { animation: none !important; left: 50%; } }

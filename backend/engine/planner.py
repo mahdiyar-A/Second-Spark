@@ -123,7 +123,7 @@ def say(test: Test, value: Value) -> str:
 
 
 def run_alone(pred: Predictions, symptoms: tuple[str, ...], read, order=None) -> tuple[Case, Verdict]:
-    """Play a case to the end. `read` maps a test id to a reading; `order` replaces the planner."""
+    """Run a case to the end. `read` maps a test id to a reading; `order` replaces the planner."""
     case = Case(symptoms)
     while True:
         plans = plan(pred, case)

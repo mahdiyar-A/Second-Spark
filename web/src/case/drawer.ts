@@ -12,7 +12,7 @@ const read = (): ClosedCase[] => {
   }
 }
 
-/** Remember a closed practice case in this browser, because some hosts keep no cases on the server. */
+/** Remember a closed demo in this browser, because some hosts keep no cases on the server. */
 export function keep(file: CaseView, boardName: string): void {
   if (file.mode !== 'practice' || !file.outcome?.truth || !file.closed_at) return
   const { label, part } = file.outcome.truth

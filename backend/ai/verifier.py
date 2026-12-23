@@ -7,6 +7,7 @@ sure a sentence is honest, it blocks it: a blocked sentence costs a template, a 
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 
@@ -967,11 +968,21 @@ def _promises(f: Folded, facts: Facts, add) -> None:
 
 def check(text: str, case_view: dict | None, board_view: dict | None = None) -> Result:
     """Compare a sentence with the case. Any violation means it must not be shown as advice."""
+    return _check(text, case_view, board_view)
+
+
+def _check(text: str, case_view: dict | None, board_view: dict | None, extra: tuple[str, ...] = ()) -> Result:
     text = str(text or "")
     if len(text) > MAX_CHARS:
         reason = "That is too long to check properly, so it is blocked."
         return Result(False, [{"span": text[:60], "rule": "unreadable", "reason": reason}])
     f, facts = fold(text), gather(case_view, board_view)
+    for more in extra:
+        numbers, words, rails = _read_fact(more)
+        facts.numbers += numbers
+        facts.words |= words
+        facts.nets |= rails | {canon(r) for r in rails}
+        facts.vocabulary.update(re.findall(r"[a-z0-9]+", more.lower()))
     # Bold and italic marks must not hide a name: "_U1_" is U1.
     f = replace(f, text=re.sub(r"[*~`]|(?<!\w)_+|_+(?!\w)", lambda m: " " * len(m[0]), f.text))
     spans: list[tuple[int, int, str]] = []
@@ -995,3 +1006,15 @@ def check(text: str, case_view: dict | None, board_view: dict | None = None) -> 
     _promises(f, facts, add)
     result.ok = not result.violations
     return result
+
+
+def check_answer(text: str, case_view: dict | None, board_view: dict | None, evidence: Iterable[str],
+                 allow: frozenset[str] = frozenset()) -> Result:  # fmt: skip
+    """The same checks for an answer about a board, where what was looked up counts as known.
+
+    `allow` names rules that do not apply to this question. Answering "what if U1 fails" is not an accusation.
+    """
+    found = _check(text, case_view, board_view, tuple(evidence))
+    found.violations = [v for v in found.violations if v["rule"] not in allow]
+    found.ok = not found.violations
+    return found

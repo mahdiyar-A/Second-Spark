@@ -47,7 +47,7 @@ export function JobSlip() {
   )
 }
 
-/** Repair mode: the player reads their own meter and says what it shows. */
+/** Repair mode: the person reads their own meter and says what it shows. */
 function Entry({ test }: { test: Test }) {
   const { s, log, dispatch } = useGame()
   const [text, setText] = useState('')
@@ -98,7 +98,7 @@ function Entry({ test }: { test: Test }) {
         <input id="reading" data-main-input value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" placeholder={test.unit === 'V' ? '3.28' : '4.7k'} aria-describedby="reading-help" />
         <i>{test.unit}</i>
       </span>
-      <button className={css.push} disabled={asking}>{asking ? 'Reading it' : 'Keep this clue'}</button>
+      <button className={css.push} disabled={asking}>{asking ? 'Reading it' : 'Keep this reading'}</button>
       <button type="button" className={css.choice} onClick={() => send(test.id, null)}>It shows OL</button>
       <p id="reading-help" role={problem ? 'alert' : undefined} data-bad={problem ? true : undefined}>{problem || `Healthy is ${test.healthy}. Your own words work too.`}</p>
     </form>

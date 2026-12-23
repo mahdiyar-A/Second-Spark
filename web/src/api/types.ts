@@ -72,7 +72,7 @@ export type Parsed =
   | { ok: true; test_id: string; value: Value; unit: string; label: string; display: string; source: string }
   | { ok: false; problem: string }
 export interface Challenge { blocked: boolean; violations: { span: string; rule: string; reason: string }[] }
-export interface NewCase { board: string; mode: Mode; symptoms?: string[]; text?: string }
+export interface NewCase { board: string; mode: Mode; symptoms?: string[]; text?: string; readings?: { test_id: string; value: Value }[] }
 
 /* Swapping a part and measuring again */
 export interface WorkCard { part: string; action: string; spare: string; tools: string[]; steps: string[]; caution: string }
@@ -118,8 +118,46 @@ export interface Theory {
   fits: { clue_id: string; label: string; display: string; expected: string; agrees: boolean }[]
   check: { test_id: string; label: string; why: string } | null; text: string; source: string
 }
-export interface Order { case: CaseView; brief: string; source: string }
 export interface Debrief {
   steps: { clue_id: string; label: string; gain: number; best: string; best_gain: number; grade: 'sharp' | 'fine' | 'slow' }[]
   text: string; source: string
 }
+
+/* The library shelf */
+export interface ShelfBoard {
+  id: string; name: string; maker: string; kind: string; chip: string; blurb: string; mask: Mask
+  parts: number; nets: number; width: number; height: number; volts: number; rails: number[]
+  licence: string; url: string; checked: 'hand' | 'auto'; suspects: number
+  art: { outline: [number, number][][]; parts: [number, number, number, number, PartKind][] }
+}
+export interface Found { matches: { id: string; why: string }[]; text: string; source: string }
+
+/* The workbench: what every spot should read, and what somebody's own readings say. A null value is OL. */
+export interface Spot {
+  id: string; type: TestType; label: string; how: string; powered: boolean; unit: string
+  net: string | null; part: string | null; value: number | null; display: string
+  low: number | null; high: number | null; healthy: string; why: string
+  sure: boolean // false where a chip can also drive the line
+  weighs: boolean // the fault finder can use it
+  points: TestPoint[]
+}
+export interface Taken { id: string; value: number | null }
+export interface CheckedRow { id: string; label: string; state: 'ok' | 'low' | 'high'; display: string; healthy: string; note: string; weighed: boolean }
+export interface Checked {
+  rows: CheckedRow[]; off: number; headline: string
+  suspects: { part: string | null; kind: PartKind; value: string; p: number; word: Word; label: string }[]
+  next: { id: string; label: string } | null
+}
+
+/* Questions about one board. The text carries [1] marks that point into `cites`. */
+export interface Cite {
+  n: number; kind: 'part' | 'line' | 'spot' | 'reading' | 'simulation' | 'board' | 'web'
+  label: string; detail: string; url: string; parts: string[]; nets: string[]
+}
+export interface Asked { q: string; a: string }
+export interface Question { question: string; history?: Asked[]; readings?: Taken[]; symptoms?: string[]; part?: string | null; net?: string | null; outside?: boolean }
+export interface Answer {
+  text: string; source: string; cites: Cite[]; steps: string[]; follow: string[]
+  blocked: Coach['blocked']
+}
+export interface Notes { notes: { text: string; cites: Cite[] }[]; source: string }

@@ -1,45 +1,84 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
-import type { BoardView, Test } from '../api/types'
+import type { BoardView, Test, Track } from '../api/types'
 import { useGame } from '../case/game'
 import { nextMove } from '../case/next'
 import { still } from '../ui/motion'
-import { BoardBase, BoardParts, BoardShadows, PadShape } from './BoardArt'
+import { BoardBase, BoardParts, BoardShadows, PadShape, strokes } from './BoardArt'
 import { camera } from './camera'
-import { bodyBox, centre, joinOutline, n, neighbour, padHalf, type Edge } from './geometry'
+import { bodyBox, centre, joinOutline, neighbour, padHalf, type Edge } from './geometry'
 import { setHover, useHover } from './hover'
+import { useLamp, type Lit } from './lit'
 import { Loupe } from './Loupe'
+import { PartArt } from './PartArt'
 import { PartTag } from './PartTag'
 import { Pin } from './Pin'
 import { PowerRun } from './PowerRun'
 import css from './BoardStage.module.css'
 
-const NetGlow = memo(function NetGlow({ board, net }: { board: BoardView; net: string }) {
+const NetGlow = memo(function NetGlow({ board, nets }: { board: BoardView; nets: string[] }) {
   const outline = useMemo(() => joinOutline(board.outline), [board])
+  const [front, back] = useMemo(() => {
+    const on = board.tracks.filter((t) => t.net && nets.includes(t.net))
+    return [strokes(on.filter((t) => t.side !== 'back')), strokes(on.filter((t) => t.side === 'back'))]
+  }, [board, nets])
   return (
     <g>
-      <path d={outline} fill="#06100e" opacity="0.5" />
-      <g strokeLinecap="round">
-        {board.tracks.filter((t) => t.net === net).map((t, i) => (
-          <path key={i} d={`M${n(t.x1)} ${n(t.y1)}L${n(t.x2)} ${n(t.y2)}`} stroke="#ffb35c" strokeWidth={t.w + 0.06} opacity={t.side === 'back' ? 0.6 : 1}
-            strokeDasharray={t.side === 'back' ? '0.7 0.6' : undefined} />
-        ))}
+      <path d={outline} fill="#06100e" opacity="0.5" fillRule="evenodd" />
+      <g strokeLinecap="round" fill="none" stroke="#ffb35c">
+        {back.map(([w, d]) => <path key={w} d={d} strokeWidth={w + 0.06} opacity="0.6" strokeDasharray="0.7 0.6" />)}
+        {front.map(([w, d]) => <path key={w} d={d} strokeWidth={w + 0.06} />)}
       </g>
-      {board.parts.flatMap((p) => p.pads.filter((q) => q.net === net).map((q, i) => <PadShape key={p.ref + i} pad={q} fill="#ffe0ae" grow={0.05} />))}
+      {board.parts.flatMap((p) => p.pads.filter((q) => q.net && nets.includes(q.net)).map((q, i) => <PadShape key={p.ref + i} pad={q} fill="#ffe0ae" grow={0.05} />))}
     </g>
   )
 })
 
-const Hits = memo(function Hits({ board }: { board: BoardView }) {
+/** What the pointer or a chosen thing lights up: the parts named, their lines, and whatever else is on those lines. */
+function useLit(board: BoardView): { parts: Set<string>; nets: string[] } | null {
+  const { net, part } = useHover()
+  const { now, held } = useLamp()
+  return useMemo(() => {
+    const own = part && !net ? board.parts.find((p) => p.ref === part)?.pads.map((q) => q.net) ?? [] : []
+    const ground = (name: string | null) => !name || board.nets.some((q) => q.name === name && q.role === 'ground')
+    const lit: Lit | null = net ? { nets: [net], parts: part ? [part] : [] } : part ? { parts: [part], nets: own.filter((q): q is string => !ground(q)) } : now ?? held
+    if (!lit) return null
+    const nets = [...new Set(lit.nets)]
+    const live = nets.filter((q) => !ground(q))
+    return { nets, parts: new Set([...lit.parts, ...board.parts.filter((p) => p.pads.some((q) => q.net && live.includes(q.net))).map((p) => p.ref)]) }
+  }, [board, net, part, now, held])
+}
+
+function LitCopper({ board }: { board: BoardView }) {
+  const lit = useLit(board)
+  return lit && <NetGlow board={board} nets={lit.nets} />
+}
+
+/** Dims the drawn parts without drawing them again, then lays the lit ones on top. */
+function LitParts({ board, bare }: { board: BoardView; bare?: ReadonlySet<string> }) {
+  const lit = useLit(board)
+  const on = lit !== null
+  useEffect(() => {
+    const layer = document.getElementById('art-parts')?.closest('svg')
+    layer?.toggleAttribute('data-dim', on)
+    return () => { layer?.removeAttribute('data-dim') }
+  }, [on])
+  return lit && <g>{board.parts.filter((p) => lit.parts.has(p.ref) && !bare?.has(p.ref)).map((p) => <PartArt key={p.ref} part={p} board={board} />)}</g>
+}
+
+const Hits = memo(function Hits({ board, bare }: { board: BoardView; bare?: ReadonlySet<string> }) {
+  const lines = useMemo(() => {
+    const by = new Map<string, Track[]>()
+    for (const t of board.tracks) if (t.net) by.set(t.net, [...(by.get(t.net) ?? []), t])
+    return [...by].map(([net, tracks]) => [net, strokes(tracks)] as const)
+  }, [board])
   return (
     <g fill="transparent">
-      {board.tracks.map((t, i) => t.net && (
-        <path key={i} data-net={t.net} d={`M${t.x1} ${t.y1}L${t.x2} ${t.y2}`} stroke="transparent" strokeWidth={t.w + 0.5} />
-      ))}
+      {lines.map(([net, paths]) => paths.map(([w, d]) => <path key={net + w} data-net={net} d={d} fill="none" stroke="transparent" strokeWidth={w + 0.5} />))}
       {board.parts.map((p) => {
         const b = bodyBox(p, board)
         return (
           <g key={p.ref} data-part={p.ref}>
-            <rect x={b.x - 0.2} y={b.y - 0.2} width={b.w + 0.4} height={b.h + 0.4} />
+            {!bare?.has(p.ref) && <rect x={b.x - 0.2} y={b.y - 0.2} width={b.w + 0.4} height={b.h + 0.4} />}
             {p.pads.map((q, i) => {
               const [hx, hy] = padHalf(q)
               return <rect key={i} data-net={q.net ?? undefined} x={q.x - hx} y={q.y - hy} width={hx * 2} height={hy * 2} />
@@ -77,7 +116,8 @@ function HoverMarks({ board }: { board: BoardView }) {
 
 function HoverNet({ board }: { board: BoardView }) {
   const { net } = useHover()
-  return net ? <NetGlow board={board} net={net} /> : null
+  const nets = useMemo(() => (net ? [net] : []), [net])
+  return net ? <NetGlow board={board} nets={nets} /> : null
 }
 
 function NetLabel({ board }: { board: BoardView }) {
@@ -110,9 +150,13 @@ interface StageProps {
   chosen?: string | null
   /** Takes over what choosing a part does, instead of the tag with its pads. */
   onPick?: (part: string, byKey: boolean) => void
+  /** The workbench: whatever is pointed at or chosen is traced and the rest dims. A line can be chosen too, and `null` is a tap on nothing. */
+  trace?: { onNet: (net: string | null) => void }
+  /** Parts on the other side, of which only the pins show. */
+  bare?: ReadonlySet<string>
 }
 
-export function BoardStage({ board, under, children, chosen, onPick }: StageProps) {
+export function BoardStage({ board, under, children, chosen, onPick, trace, bare }: StageProps) {
   const { s, dispatch } = useGame()
   const stage = useRef<HTMLDivElement>(null)
   const layers = useRef<SVGGElement[]>([])
@@ -158,15 +202,15 @@ export function BoardStage({ board, under, children, chosen, onPick }: StageProp
     } else if (pointed) {
       camera.show(pointed.points.map((p) => [p.x, p.y]))
     }
-    // Only a new test, suspect or ending moves the view; anything else would fight the player.
+    // Only a new test, suspect or ending moves the view; anything else would fight the person.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [testId, suspect, s.ending, board])
 
-  const drag = useRef<{ x: number; y: number; moved: number; part: string | null } | null>(null)
+  const drag = useRef<{ x: number; y: number; moved: number; part: string | null; net: string | null } | null>(null)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   const down = (e: PointerEvent) => {
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
-    drag.current = { x: e.clientX, y: e.clientY, moved: 0, part: hitPart(e.target) }
+    drag.current = { x: e.clientX, y: e.clientY, moved: 0, part: hitPart(e.target), net: (e.target as Element).getAttribute('data-net') }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
   const moveTo = (e: PointerEvent) => {
@@ -191,7 +235,8 @@ export function BoardStage({ board, under, children, chosen, onPick }: StageProp
   const up = (e: PointerEvent) => {
     pointers.current.delete(e.pointerId)
     if (drag.current && drag.current.moved <= 4) {
-      const { part } = drag.current
+      const { part, net } = drag.current
+      if (!part && trace) trace.onNet(net)
       if (!onPick) setOpen(part)
       else if (part) onPick(part, false)
       if (part) setFocus(part)
@@ -245,11 +290,13 @@ export function BoardStage({ board, under, children, chosen, onPick }: StageProp
         onKeyDown={keys}
         onBlur={() => setHover({ part: null })}
       >
-        <svg className={css.layer}><g ref={layer}><g id="art-base"><BoardBase board={board} /></g>{under}<HoverNet board={board} /></g></svg>
-        <svg className={`${css.layer} ${css.shadows}`}><g ref={layer} id="art-shadows-cam"><g id="art-shadows"><BoardShadows board={board} /></g></g></svg>
+        <svg className={css.layer}><g ref={layer}><g id="art-base"><BoardBase board={board} /></g></g></svg>
+        <svg className={`${css.layer} ${css.glow}`}><g ref={layer}>{under}{trace ? <LitCopper board={board} /> : <HoverNet board={board} />}</g></svg>
+        <svg className={`${css.layer} ${css.shadows}`}><g ref={layer} id="art-shadows-cam"><g id="art-shadows"><BoardShadows board={board} bare={bare} /></g></g></svg>
+        <svg className={`${css.layer} ${css.parts}`}><g ref={layer}><g id="art-parts"><BoardParts board={board} bare={bare} /></g></g></svg>
         <svg className={css.layer}>
           <g ref={layer}>
-            <g id="art-parts"><BoardParts board={board} /></g>
+            {trace && <LitParts board={board} bare={bare} />}
             {s.ending === 'power' && <PowerRun board={board} onDone={() => dispatch({ type: 'ending', ending: 'file' })} />}
             <HoverMarks board={board} />
             {suspect && <Brackets board={board} name={suspect} tone="strong" />}
@@ -257,11 +304,11 @@ export function BoardStage({ board, under, children, chosen, onPick }: StageProp
             {chosen && <Brackets key={chosen} board={board} name={chosen} tone="strong" />}
           </g>
         </svg>
-        <svg className={css.layer}><g ref={layer}><Hits board={board} /></g></svg>
+        <svg className={css.layer}><g ref={layer}><Hits board={board} bare={bare} /></g></svg>
       </div>
       <div className={css.pins}>
         {pointed && <Targets test={pointed} />}
-        <NetLabel board={board} />
+        {!trace && <NetLabel board={board} />}
       </div>
       {open && !s.ending && <PartTag key={open} board={board} name={open} onClose={() => setOpen(null)} />}
       {s.loupe && !s.ending && <Loupe board={board} focus={focus} />}

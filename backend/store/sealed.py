@@ -1,7 +1,7 @@
 """Cases with no database, for hosts without a lasting disk.
 
 The whole case is encrypted into its own id. The server keeps nothing, any instance can serve any request, and the
-player cannot read the hidden fault or change a reading, because a changed id no longer opens.
+person cannot read the hidden fault or change a reading, because a changed id no longer opens.
 """
 
 from __future__ import annotations

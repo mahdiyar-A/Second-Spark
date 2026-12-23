@@ -3,25 +3,43 @@ import { expect, test } from '@playwright/test'
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('second-spark.tips-seen', '1'))
   await page.goto('/')
-  await expect(page.getByRole('button', { name: /Open the USB-C power board/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your board stopped working. Find out why.' })).toBeVisible()
 })
 
-test('a board broken on purpose becomes a case for a friend', async ({ page, request }) => {
+test('there are exactly three demos, and each says the fault is simulated', async ({ page }) => {
+  await page.getByRole('button', { name: 'Demos' }).click()
+  await expect(page.getByText('What it shows:')).toHaveCount(3)
+  await expect(page.getByText(/The fault on each is simulated/)).toBeVisible()
+})
+
+test('a shared link opens the case somebody set up', async ({ page, request }) => {
   const planted = await request.post('/api/plants', { data: { board: 'usbc-power', part: 'C2', mode: 'short' } })
   const { code } = (await planted.json()) as { code: string }
   await page.goto('about:blank')
   await page.goto(`/#play=${code}`)
   await expect(page.getByRole('region', { name: 'What to do next' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Job ticket' })).toContainText('friend')
+  await expect(page.getByRole('region', { name: 'Job ticket' })).toContainText('simulated')
   await expect(page).toHaveURL(/#case=/)
 })
 
+test('boards looked for by description come forward with a reason', async ({ page }) => {
+  await page.route('**/api/library/find', (route) => route.fulfill({ json: { matches: [{ id: 'esp32-dev', why: 'It has WiFi.' }], text: 'One board here has WiFi.', source: 'rule-based' } }))
+  await page.getByLabel('Which board is it?').fill('the thing that joins my wifi')
+  await page.keyboard.press('Enter')
+  const fits = page.getByRole('region', { name: 'Boards that fit your words' })
+  await expect(fits).toContainText('One board here has WiFi.')
+  await expect(fits.getByRole('button', { name: /ESP32 board.*It has WiFi/ })).toHaveAttribute('aria-pressed', 'true')
+})
+
 test('a KiCad file becomes a board on the bench and stays after a reload', async ({ page }) => {
-  await page.getByRole('button', { name: /Bring your own board/ }).click()
+  await page.getByRole('button', { name: 'Upload a board' }).click()
   await page.locator('input[type=file]').first().setInputFiles('../boards/stm32-mini/board.kicad_pcb')
-  await page.getByRole('button', { name: /This is right/ }).click({ timeout: 15_000 })
-  await expect(page.getByText(/hidden fault/i).first()).toBeVisible({ timeout: 15_000 })
+  await page.getByRole('button', { name: 'This is right' }).click({ timeout: 15_000 })
+  await expect(page.getByRole('button', { name: 'Put it on the bench' })).toBeVisible({ timeout: 15_000 })
   await page.reload()
-  await page.getByRole('button', { name: /Bring your own board/ }).click()
-  await expect(page.getByRole('button', { name: /remove/i }).first()).toBeVisible()
+  const yours = page.getByRole('region', { name: 'Yours' })
+  await expect(yours.getByRole('button')).toHaveCount(1)
+  await yours.getByRole('button').click()
+  await page.getByRole('button', { name: 'Put it on the bench' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'is on the workbench' })).toBeAttached({ timeout: 15_000 })
 })

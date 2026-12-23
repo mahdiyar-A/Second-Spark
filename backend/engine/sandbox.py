@@ -32,9 +32,9 @@ def fault_of(model: BoardModel, part: str, mode: str) -> Fault:
     return Fault(part, mode, SIZE[mode.split("_")[0]])
 
 
-def compare(model: BoardModel, part: str, mode: str) -> dict:
-    """The same board twice, healthy and broken, solved from the same circuit."""
-    fault = fault_of(model, part, mode)
+def compare(model: BoardModel, part: str, mode: str, fault: Fault | None = None) -> dict:
+    """The same board twice, healthy and broken, solved from the same circuit. `fault` can name an exact size."""
+    fault = fault or fault_of(model, part, mode)
     healthy, _ = model.examine()
     broken, seen = model.examine(fault)
 
@@ -53,7 +53,7 @@ def compare(model: BoardModel, part: str, mode: str) -> dict:
 
 
 def plant(model: BoardModel, part: str, mode: str, seed: int) -> Truth | None:
-    """The hidden fault for a friend's case, or None when nobody would notice this one."""
+    """The hidden fault for somebody else's case, or None when nobody would notice this one."""
     fault = fault_of(model, part, mode)
     seen = model.examine(fault)[1]
     symptoms = tuple(s for s in model.symptoms if s in seen)[:2]

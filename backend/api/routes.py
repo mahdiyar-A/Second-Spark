@@ -18,14 +18,17 @@ from backend.board.parse import BoardError
 from backend.engine import safety
 from backend.engine.bench import Bench, Truth, draw_truth
 from backend.engine.hypotheses import Predictions
-from backend.engine.model import OL, Test, Value, board_ids, load_model
+from backend.engine.model import OL, BoardModel, Test, Value, board_ids, load_model
 from backend.engine.planner import run_alone, say
 from backend.engine.update import Case, Clue
+from backend.store import library
 from backend.store.db import CaseStore, now
 from backend.store.own import PREFIX, OwnBoards
 from backend.store.sealed import SealedStore
 
 from . import coaching, views
+from .asking import asking
+from .bench import workbench
 from .partner import partner
 from .workshop import workshop
 
@@ -58,10 +61,13 @@ def predictions(board_id: str) -> Predictions:
     return built_in(board_id)
 
 
-model_of = lru_cache(load_model)  # drawing a board needs no predictions, and they take longer
+@lru_cache(maxsize=48)
+def model_of(board_id: str) -> BoardModel:
+    """Drawing a board needs no predictions, and they take longer."""
+    return library.open_board(board_id) if board_id.startswith(library.PREFIX) else load_model(board_id)
 
 
-@lru_cache
+@lru_cache(maxsize=32)
 def built_in(board_id: str) -> Predictions:
     pred = Predictions(model_of(board_id))
     _ = pred.outcomes  # work it out once, up front
@@ -84,7 +90,7 @@ def geometry(board_id: str) -> dict:
 
 
 def known(board_id: str) -> None:
-    if not board_id.startswith(PREFIX) and board_id not in board_ids():
+    if not board_id.startswith(PREFIX) and board_id not in board_ids() and not library.has(board_id):
         raise HTTPException(404, "There is no board with that name.")
 
 
@@ -93,11 +99,17 @@ def board(board_id: str) -> Predictions:
     return predictions(board_id)
 
 
+class NewClue(BaseModel):
+    test_id: str
+    value: float | str | None = None
+
+
 class NewCase(BaseModel):
     board: str
     mode: Literal["practice", "repair"]
     symptoms: list[str] = Field(default=[], max_length=10)
     text: Short = ""
+    readings: list[NewClue] = Field(default=[], max_length=80)  # already taken on the workbench
 
 
 class Confirm(BaseModel):
@@ -106,11 +118,6 @@ class Confirm(BaseModel):
 
 class TestId(BaseModel):
     test_id: str
-
-
-class NewClue(BaseModel):
-    test_id: str
-    value: float | str | None = None
 
 
 class Text(BaseModel):
@@ -220,9 +227,13 @@ def open_case(new: NewCase, db: Store) -> dict:
         symptoms += [s for s in read.get("symptoms", []) if s in model.symptoms and s not in symptoms]
         # A part the person named is a hint, never proof: evidence can always overturn it.
         body["hints"] = {p: w for p, w in read.get("weights", {}).items() if p in pred.parts}
-    if not symptoms:
+    body["clues"] = [
+        {"test_id": test.id, "value": views.plain(check_value(test, r.value)), "at": now()}
+        for r in {r.test_id: r for r in new.readings}.values() if (test := model.tests.get(r.test_id))
+    ]
+    if not symptoms and not body["clues"]:
         raise HTTPException(422, "Choose at least one thing that is wrong, so there is somewhere to start.")
-    labels = ". ".join(model.symptoms[s]["label"] for s in symptoms)
+    labels = ". ".join(model.symptoms[s]["label"] for s in symptoms) or "Some readings look wrong"
     body |= {"symptoms": symptoms, "text": new.text, "complaint": new.text or f"{labels}."}
     return render(db.create("repair", body))
 
@@ -256,7 +267,7 @@ def confirm_safety(case_id: str, answer: Confirm, db: Store) -> dict:
 
 @api.post("/cases/{case_id}/measure")
 def measure(case_id: str, ask: TestId, db: Store) -> dict:
-    """What the simulated bench reads. Nothing is logged until the player says so."""
+    """What the simulated bench reads. Nothing is logged until the person says so."""
     body = fetch(db, case_id, open_only=True)["body"]
     if "truth" not in body:
         raise HTTPException(409, "This is a real board, so take the reading with your own meter and enter it.")
@@ -323,7 +334,7 @@ def close(case_id: str, decision: Decision, db: Store) -> dict:
             modes = next((q["modes"] for q in view["suspects"] if q["part"] == mended["part"]), [])
             found = {"state": "solved", "part": mended["part"], "mode": modes[0]["mode"] if modes else None}
         if decision.accept and found["state"] != "solved":
-            raise HTTPException(409, "There is no verdict to confirm yet. Take another reading first.")
+            raise HTTPException(409, "There is no result to confirm yet. Take another reading first.")
         pred = predictions(body["board"])
         truth, correct, alone = None, None, None
         part, mode = found["part"], found["mode"]
@@ -351,7 +362,9 @@ def copy_case(case_id: str, db: Store) -> dict:
     return render(db.copy(fetch(db, case_id)))
 
 
+api.include_router(asking)
 api.include_router(partner)
+api.include_router(workbench)
 api.include_router(workshop)
 
 

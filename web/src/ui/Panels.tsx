@@ -103,8 +103,8 @@ function Fool() {
   }
   const submit = (e: FormEvent) => { e.preventDefault(); void send(text) }
   return (
-    <Sheet title="Try to fool the checker" kind="fool">
-      <p>Nothing the coach writes reaches this bench until it agrees with the board and your readings. Write something false and see what happens.</p>
+    <Sheet title="Test the checker" kind="fool">
+      <p>Nothing the coach writes reaches this bench until it agrees with the board and your readings. Write something false and see what it does with it.</p>
       <ul className={css.lies}>{LIES.map((l) => <li key={l}><button onClick={() => void send(l)} disabled={busy}>{l}</button></li>)}</ul>
       <form onSubmit={submit} className={css.claim}>
         <input className={css.input} value={text} onChange={(e) => setText(e.target.value)} maxLength={400} aria-label="Your claim" placeholder="Write your own claim" />
@@ -138,16 +138,29 @@ function Struck({ text, spans }: { text: string; spans: string[] }) {
   return <>{parts}</>
 }
 
+const FRONT: [string, string][] = [['/', 'Write in the search line'], ['Arrows', 'Move from board to board'], ['Enter', 'Put the board on the bench'], ['S', 'Sound on or off'], ['Esc', 'Put things away']]
+const CASE: [string, string][] = [
+  ['Enter', 'Do the suggested thing'], ['1 to 9', 'Open a suspect'], ['/', 'Find a part'], ['L', 'Loupe on or off'], ['U', 'Undo the last reading'],
+  ['Arrows', 'Move across the board or turn the dial'], ['Space', 'Show the pads of a part'], ['+ - 0', 'Zoom in, out, fit'], ['S', 'Sound on or off'], ['Esc', 'Put things away'],
+]
+
 function Help() {
   const { s, dispatch, tellTips } = useGame()
-  const keys: [string, string][] = [
-    ['Enter', 'Do the suggested thing'], ['1 to 9', 'Open a suspect'], ['/', 'Find a part'], ['L', 'Loupe on or off'], ['U', 'Undo the last clue'],
-    ['Arrows', 'Move across the board or turn the dial'], ['Space', 'Show the pads of a part'], ['+ - 0', 'Zoom in, out, fit'], ['S', 'Sound on or off'], ['Esc', 'Put things away'],
-  ]
+  const keys = s.scene === 'case' ? CASE : s.scene === 'intake' ? FRONT : FRONT.slice(3)
   return (
     <Sheet title="How this works" kind="help">
-      <p>A part on this board has failed. Each reading makes some suspects taller and others shorter. When one stands far above the rest, name it.</p>
-      <p>Follow the white slip, or probe by hand: turn the dial, then drag the red and black probes onto two pads.</p>
+      {s.scene === 'case' ? (
+        <>
+          <p>A part on this board has failed. Each reading makes some parts more likely and others less. When one is far ahead of the rest, that is the likely cause.</p>
+          <p>{s.file?.simulated ? 'Follow the white slip, or probe by hand: turn the dial, then drag the red and black probes onto two pads.' : 'Follow the white slip. It says where to put the probes on your real board, and you type what your meter shows.'}</p>
+        </>
+      ) : (
+        <>
+          <p>A healthy board has a known voltage or resistance at every spot. A failed part changes some of them. The bench works out the healthy values from the board's own design file, and you compare them with your meter.</p>
+          <p>You need a multimeter. Start with the readings that need no power, because they are the safest.</p>
+          <p>Work only on low-voltage boards. Leave anything that plugs straight into the wall, and swollen batteries, to somebody trained for it.</p>
+        </>
+      )}
       <dl>{keys.map(([k, v]) => <div key={k}><dt><Key>{k}</Key></dt><dd>{v}</dd></div>)}</dl>
       {s.board && (
         <details><summary>What this board's tests can and cannot see</summary>
@@ -165,16 +178,16 @@ function Shelf() {
   const tone = { 'usbc-power': '#1b4a86', 'stm32-mini': '#0e5a45', 'stm32-breakout': '#33393d' } as Record<string, string>
   return (
     <Sheet title="Closed cases" kind="shelf">
-      {s.shelf.length === 0 ? <p>The drawer is empty. Close a case and its file is kept here.</p> : (
+      {s.shelf.length === 0 ? <p>Nothing is filed here yet. Finish a demo and its sheet is kept here.</p> : (
         <ol className={css.spines}>
           {s.shelf.slice(0, 18).map((c) => (
             <li key={c.id} style={{ background: tone[c.board] ?? '#5d4b63' }}>
-              <b>{c.part ?? 'Other'}</b><span>{c.label}</span><small>{c.board_name}, {c.tests} {c.tests === 1 ? 'test' : 'tests'}</small>
+              <b>{c.part ?? 'Other'}</b><span>{c.label}</span><small>{c.board_name}, {c.tests} {c.tests === 1 ? 'reading' : 'readings'}</small>
             </li>
           ))}
         </ol>
       )}
-      <p className={css.note}>Only practice cases are kept here. Real repairs stay private to whoever has their link.</p>
+      <p className={css.note}>Only demos are listed here. Your own repairs stay private to whoever has their link.</p>
     </Sheet>
   )
 }

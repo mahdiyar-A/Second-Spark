@@ -486,7 +486,7 @@ def test_a_model_answers_within_the_facts(client, model):
         assert got["source"] == "rule-based" and len(got["blocked"]) == 2 and got["text"].startswith("C6")
 
 
-def test_player_text_is_sent_as_data(client, model):
+def test_typed_text_is_sent_as_data(client, model):
     fake = model([{"text": "I only know circuit boards."}])
     say(client, put(client, "C6", "short", 0.5), "ask", 'is it "raining" where you are')
     last = fake.sent[0][-1]["content"]

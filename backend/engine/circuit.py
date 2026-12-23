@@ -1,4 +1,4 @@
-"""A small DC circuit solver (nodal analysis). Every clue in the game comes from here, not from a script.
+"""A small DC circuit solver (nodal analysis). Every simulated reading comes from here, not from a script.
 
 Supplies, regulators and LEDs are piecewise linear: each is in one of a few states, and inside a state
 the circuit is linear. We solve, check every state still holds, and repeat until nothing changes.

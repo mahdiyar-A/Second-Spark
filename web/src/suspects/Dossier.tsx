@@ -60,7 +60,7 @@ export function Dossier() {
         <ul>
           {list.map((e) => (
             <li key={e.clue_id}>
-              <button onClick={() => dispatch({ type: 'clue', id: e.clue_id })} aria-pressed={s.clue === e.clue_id} title="Trace this clue">
+              <button onClick={() => dispatch({ type: 'clue', id: e.clue_id })} aria-pressed={s.clue === e.clue_id} title="Trace this reading">
                 <i>{order(e)}</i><span><b>{showReading(testless(e), e.display)}</b><span className={css.what}>{e.label}</span><small>{strength(e.bits)}{e.expected && `. If guilty: ${e.expected}`}</small></span>
               </button>
             </li>

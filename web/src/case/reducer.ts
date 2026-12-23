@@ -6,7 +6,7 @@ export type Step = 'ready' | 'flying' | 'measuring' | 'read' | 'saving'
 export type Ending = 'docket' | 'power' | 'quiet' | 'file' | 'fix'
 export type Panel = 'search' | 'fool' | 'tests' | 'help' | 'shelf' | 'owner' | 'ask' | 'theory' | 'versions'
 /** What the front hall is set up for. */
-export type Desk = 'practice' | 'break' | 'repair' | 'own' | 'compare'
+export type Desk = 'library' | 'own' | 'compare' | 'demos'
 export type Tray = 'meter' | 'suspects' | 'clues'
 export type From = { x: number; y: number; w: number; h: number }
 export type Probes = Record<'red' | 'black', PadRef | null>
@@ -19,10 +19,10 @@ export interface State {
   boards: BoardCard[]
   views: Record<string, BoardView>
   shelf: ClosedCase[]
-  scene: 'intake' | 'case' | 'break'
+  scene: 'intake' | 'work' | 'case' | 'break'
   desk: Desk
-  own: string[] // boards the player brought, by id
-  brief: string // what the order desk said about this case
+  own: string[] // boards the person brought, by id
+  brief: string // a line about where this case came from
   opening: boolean
   from: From | null
   board: BoardView | null
@@ -49,7 +49,7 @@ export interface State {
 const parked: Probes = { red: null, black: null }
 
 export const initial: State = {
-  link: 'loading', boards: [], views: {}, shelf: [], scene: 'intake', desk: 'practice', own: [], brief: '', opening: false, from: null,
+  link: 'loading', boards: [], views: {}, shelf: [], scene: 'intake', desk: 'library', own: [], brief: '', opening: false, from: null,
   board: null, file: null, step: 'ready', testId: null, reading: null, probes: parked, dial: 'off', supplyOn: false,
   suspect: null, clue: null, coach: null, ending: null, panel: null, loupe: false, sound: false, tray: 'meter',
   tips: null, notice: null, live: '',
@@ -65,6 +65,7 @@ export type Action =
   | { type: 'own'; boards: OwnBoard[] }
   | { type: 'disown'; id: string }
   | { type: 'break'; board: BoardView }
+  | { type: 'work'; board: BoardView; from?: From | null }
   | { type: 'opening'; board: BoardView }
   | { type: 'openFailed' }
   | { type: 'opened'; file: CaseView; tips: boolean; from: From | null; brief?: string }
@@ -146,6 +147,7 @@ export function reducer(s: State, a: Action): State {
     }
     case 'disown': return { ...s, boards: s.boards.filter((b) => b.id !== a.id), own: s.own.filter((id) => id !== a.id) }
     case 'break': return { ...fresh(s), scene: 'break', board: a.board }
+    case 'work': return { ...fresh(s), scene: 'work', board: a.board, from: a.from ?? null, live: `${a.board.name} is on the workbench.` }
     case 'opening': return { ...s, opening: true, board: a.board, notice: null }
     case 'openFailed': return { ...s, opening: false, board: null }
     case 'opened':
@@ -180,12 +182,12 @@ export function reducer(s: State, a: Action): State {
       return {
         ...s, ...settled, file: a.file, coach: null, clue: clue?.id ?? null, notice: null,
         tray: 'suspects', // on small screens, show who moved
-        live: `Clue ${a.file.clues.length} kept: ${clue?.label ?? ''}, ${clue?.display ?? ''}. ${rankingSentence(a.file)}`,
+        live: `Reading ${a.file.clues.length} kept: ${clue?.label ?? ''}, ${clue?.display ?? ''}. ${rankingSentence(a.file)}`,
       }
     }
     case 'undone':
       return { ...s, ...settled, file: a.file, probes: parked, clue: null, suspect: null, coach: null,
-        live: `Last clue removed. ${rankingSentence(a.file)}` }
+        live: `Last reading removed. ${rankingSentence(a.file)}` }
     case 'failed': return { ...s, step: s.reading ? 'read' : 'ready' }
     case 'covered':
       return { ...s, file: a.file, supplyOn: true, live: 'The guard cover is open and the supply is ready.' }

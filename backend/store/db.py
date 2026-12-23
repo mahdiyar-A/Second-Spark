@@ -72,7 +72,7 @@ class CaseStore:
         return made
 
     def shelf(self, limit: int = 30) -> list[dict]:
-        """Closed practice cases. Real repairs are private to whoever holds their link."""
+        """Closed demo cases. Real repairs are private to whoever holds their link."""
         with self.lock:
             rows = self._db.execute(
                 "SELECT * FROM cases WHERE closed_at IS NOT NULL AND mode = 'practice' "

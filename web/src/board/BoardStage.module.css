@@ -6,6 +6,9 @@
 .layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .layer:last-child { pointer-events: auto; }
 .shadows { transform: translate(calc(var(--lamp-x, 0) * 2.4px), calc(var(--lamp-y, 0) * 2.4px)); will-change: transform; }
+.glow { will-change: transform; }
+.parts { will-change: opacity; transition: opacity 0.14s; }
+.parts[data-dim] { opacity: 0.36; }
 .bracketStrong { animation: settle 0.5s cubic-bezier(0.2, 1.3, 0.4, 1) both; transform-box: fill-box; transform-origin: center; }
 @keyframes settle { from { transform: scale(1.5); opacity: 0; } }
 
@@ -18,5 +21,5 @@
 .netLabel i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #9fb0b7; }
 .netLabel i[data-role='power'] { background: #ff9a5c; }
 .netLabel i[data-role='ground'] { background: #fff; border-radius: 0; height: 4px; vertical-align: 2px; }
-@media (prefers-reduced-motion: reduce) { .target { animation: none; } .bracketStrong { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .parts { transition: none; } .target { animation: none; } .bracketStrong { animation: none; } }
 @media (max-width: 960px) { .netLabel { left: calc(var(--area-x) + 6px); max-width: calc(var(--area-w) - 12px); overflow: hidden; } }

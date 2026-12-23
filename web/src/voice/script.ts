@@ -12,7 +12,7 @@ export function script(s: State): string {
   if (!file || s.ending === 'power' || s.ending === 'quiet') return ''
   const v = file.verdict
   if (s.ending === 'docket') {
-    return v.state === 'solved' ? `The verdict: ${v.label}, ${percent(v.p)} likely. ${v.reason} Say next to swap it and measure again.` : `No verdict yet. ${v.reason}`
+    return v.state === 'solved' ? `The result: ${v.label}, ${percent(v.p)} likely. ${v.reason} Say next to swap it and measure again.` : `No answer yet. ${v.reason}`
   }
   if (s.ending === 'fix' && file.fix) {
     const { rows, result, part } = file.fix
@@ -31,7 +31,7 @@ export function script(s: State): string {
   return `${lead}${move.title} ${move.detail} ${move.kind === 'cover' ? `${file.safety.warnings[0] ?? ''} Say next when you are ready.` : ask}`
 }
 
-/** On a real board: the reading the player is asked to take, so a spoken number has somewhere to go. */
+/** On a real board: the reading the person is asked to take, so a spoken number has somewhere to go. */
 export function asked(s: State): Pick<Test, 'id' | 'label' | 'unit' | 'input' | 'choices'> & { again: boolean } | null {
   const file = s.file
   if (!file || file.mode !== 'repair' || file.closed_at) return null

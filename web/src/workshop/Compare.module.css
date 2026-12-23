@@ -22,6 +22,7 @@
 .note { grid-column: 1 / -1; margin: 0 !important; padding-left: 33px; font-size: 14.5px !important; line-height: 1.3 !important; } .note:not(:empty) { padding-top: 4px; padding-bottom: 2px; } .note[data-wrong] { color: #9b2010; font-weight: 600; }
 .stamp { display: inline-block; margin-right: 9px; padding: 0 7px; border: 2px solid #b02a17; border-radius: 3px; color: #a02412; font: 700 14.5px/1.3 var(--text); rotate: -2deg; } .stamp[data-same] { border-color: #1d6b4a; color: #175a3e; }
 .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding-top: 11px; border-top: 1.5px solid #8fa0a7; } .foot span { margin-left: auto; font-size: 14.5px; }
+.known { margin: 0; padding: 0 20px; font-size: 15.5px; line-height: 1.4; } .known button { min-height: 0; color: #12305c; font-size: 15.5px; }
 @media (max-height: 800px) and (min-width: 961px) { .pair { width: 86%; margin: 0 auto; } .left { gap: 14px; } }
 @media (max-width: 960px) { .desk { grid-template-columns: minmax(0, 1fr); height: auto; } .slip, .rows { max-height: none; overflow: visible; } .names { display: none; } }
 @media (max-width: 600px) {

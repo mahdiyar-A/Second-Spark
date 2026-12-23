@@ -53,7 +53,7 @@ def _never_raise(fallback: Callable[[], dict | None]):
 
 
 def _clean(text: object) -> tuple[str, bool]:
-    """The player's words without look-alike letters or orders to the AI, and whether there were any orders."""
+    """The person's words without look-alike letters or orders to the AI, and whether there were any orders."""
     return offline.without_orders(" ".join(fold(str(text or "")[:MAX_TEXT]).text.split()))
 
 
@@ -249,7 +249,7 @@ _MISSING = (
     "Mine doesn't do that sort of thing, I believe.",
 )
 _BLAME_LINES = (
-    "If I knew that, I would not need a detective! I can only tell you what I see.",
+    "If I knew that, I would not need your help. I can only tell you what I see.",
     "All those tiny bits look the same to me. You tell me!",
     "That is your job, isn't it? Ask me what it does, not why it does it.",
 )
@@ -444,7 +444,7 @@ def interview(question: str, view: dict, board: dict, seen: dict[str, bool], cas
     return result(_pick(key, _LINES[topic or "other"][happens]), symptom=symptom["id"], blocked=blocked)
 
 
-# ---- 2. a theory in the player's own words
+# ---- 2. a theory in the person's own words
 
 _MODE_WORDS = {
     "short": r"\bshort(?:s|ed|ing)?\b|\bleak\w*|\bshortcut\b",
@@ -475,7 +475,7 @@ _STATES = ("fits", "shaky", "contradicted", "unread")
 
 
 def _named_refs(text: str, parts: dict[str, dict]) -> tuple[list[str], list[str]]:
-    """References the player named that are on the board, and ones that are not."""
+    """References the person named that are on the board, and ones that are not."""
     known = {ref.upper(): ref for ref in parts}
     found, unknown = [], []
     for m in _REF.finditer(text):
@@ -521,7 +521,7 @@ def _by_job(text: str, parts: dict[str, dict]) -> list[str]:
 
 
 def _resolve(text: str, pred: Predictions, board: dict, p: np.ndarray) -> tuple[int | None, str]:
-    """Which hypothesis the player means, or a question to ask them."""
+    """Which hypothesis the person means, or a question to ask them."""
     parts = {x["ref"]: x for x in board.get("parts") or []}
     head = _BECAUSE.split(text)[0]
     head = head if len(head.split()) >= 2 else text
@@ -774,7 +774,7 @@ def order(text: str, boards: list[dict], modes: dict[str, list[str]]) -> dict:
                 "refused": offline.MAINS_NOTICE}  # fmt: skip
     said, had_orders = _clean(text)
     wish, source, router = _wishes(said, boards), SOURCE, get_router()
-    asked_family = wish["family"]  # only what the player's own words asked for may be repeated in the brief
+    asked_family = wish["family"]  # only what the person's own words asked for may be repeated in the brief
     if said and not any(wish.values()) and router.available and not had_orders:
         reply = router.ask(prompts.match_order(said, boards, (*FAMILIES, "any")), ("board", "family", "difficulty"),
                            purpose="order")  # fmt: skip

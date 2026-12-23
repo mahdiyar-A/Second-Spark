@@ -47,7 +47,7 @@ test('long threads lose their oldest plain steps and stay in one piece', () => {
   expect(trim(t, 1).steps.map((q) => q.id)).toEqual(['a', 's59'])
 })
 
-test('the corner shows where the player is and what changed last', () => {
+test('the corner shows where the person is and what changed last', () => {
   let t = start()
   for (let i = 0; i < 9; i++) t = add(t, step(`s${i}`))
   t = add(go(t, 's1'), step('x'))

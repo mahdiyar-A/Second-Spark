@@ -1,0 +1,9 @@
+.corner { display: flex; align-items: flex-end; gap: 6px; }
+.told { right: auto !important; left: 0; }
+.sheet { position: absolute; z-index: 9; right: calc(100vw - var(--area-x) - var(--area-w)); bottom: calc(var(--rail) + 14px); width: min(520px, calc(100% - 20px)); max-height: calc(100dvh - var(--rail) - 50px); overflow: auto; padding: 18px 20px 12px; background: var(--slip); color: var(--ink); border-radius: 2px; box-shadow: 0 2px 0 #b9c4c6, 0 18px 40px #0a141a99; }
+.sheet:focus { outline: none; }
+.sheet h2 { margin: 0 34px 4px 0; font: 700 21px/1.2 var(--text); } .sheet > p { margin: 0 0 9px; font-size: 15px; line-height: 1.4; } .sheet .fine { margin: 8px 0 0; font-size: 13.5px; color: #40535c; }
+.map { max-height: 210px; }
+@media (prefers-reduced-motion: no-preference) { .sheet { animation: up 0.28s cubic-bezier(0.2, 1, 0.3, 1); } }
+@keyframes up { from { transform: translateY(40px); opacity: 0; } }
+@media (max-width: 960px) { .sheet { right: 10px; } .corner > div { display: none; } .corner > button { min-height: 40px; } }
