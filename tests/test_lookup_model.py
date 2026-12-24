@@ -206,6 +206,24 @@ def test_a_question_about_something_else_is_turned_away(client, model):
 
 
 @pytest.mark.parametrize(
+    "question, wanted",
+    [
+        ("Can I charge a 50 mAh battery with it?", "No, not as it is."),
+        ("Can I charge a 500 mAh battery with it?", "Yes, if"),
+        ("How fast does it charge?", "about 100 mA"),
+    ],
+)
+def test_a_model_never_speaks_about_charging_a_cell(client, model, question, wanted):
+    fake = model({"text": "Yes, it gives up to 500 mA [1]."})
+    said = ask(client, "lib-adafruit-microusb-lipo", question)
+    assert wanted in said["text"] and said["source"] == RULES and fake.sent == []
+
+
+def test_a_board_without_a_charger_does_not_charge(client):
+    assert ask(client, USBC, "Can I charge a 500 mAh lipo battery with it?")["text"].startswith("No")
+
+
+@pytest.mark.parametrize(
     "board, question, wanted",
     [
         (ESP, "I plugged it into 12 V by mistake. What is probably damaged?", "far above"),

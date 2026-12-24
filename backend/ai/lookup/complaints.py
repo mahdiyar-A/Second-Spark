@@ -6,8 +6,9 @@ import re
 
 from backend.ai.text import quantities
 from backend.engine import safety
+from backend.engine.draft import ohms_of
 
-from .board import Fact, capital, names
+from .board import Fact, amount, capital, names
 from .compose import Look, _next, cite, good, job
 
 _NAMED = re.compile(r"\b[A-Z]{1,3}\d{1,3}\b")
@@ -82,9 +83,52 @@ def _shorted(look: Look) -> str:
     return " ".join(said)
 
 
+def _charger(look: Look) -> str:
+    desk = look.desk
+    return next((r for r in desk.board.parts if re.search(r"battery charger", desk.jobs.get(r, ""), re.I)), "")
+
+
+def _cell(look: Look) -> str:
+    """How fast this board charges, against how big the cell is. Too fast for a small cell can start a fire."""
+    desk, ref = look.desk, _charger(look)
+    size = re.search(r"(\d+(?:[.,]\d+)?)\s?(m?)Ah\b", look.asked.text, re.I)
+    rule = (
+        "A lithium cell should not take more current than its own size: 100 mA for a 100 mAh cell, 500 mA for a "
+        "500 mAh one. Half of that is kinder. Follow the data sheet of the cell where it says less."
+    )
+    if not ref:
+        return (
+            "No, not as far as the design shows. I find no battery charger on this board, and a lithium cell must only "
+            "be charged by a chip made for it."
+        )
+    known = re.match(r"MCP7383[12]|TP4054|BL4054|LTC4054", desk.board.parts[ref].value, re.I)
+    line = next((p.net for p in desk.board.parts[ref].pads if p.number == "5"), None) if known else None
+    sets = [r for r in desk.on(line) if desk.kinds[r] == "resistor" and desk.model.ground in desk.nets(r)] if line else []
+    ohms = ohms_of(desk.board.parts[sets[0]].value.strip("\\ ")) if len(sets) == 1 else None
+    if not ohms:
+        return (
+            f"It depends on the charging current, and this design does not say it plainly{cite(look.part(ref))}. "
+            f"{rule} Look up how {ref} is set before you connect a small cell."
+        )
+    amps = 1000 / ohms  # these chips put 1 V on that pin and pass on a thousand times its current
+    said = (
+        f"{ref} charges at about {amount(amps, 'A')} here, set by {sets[0]}{cite(look.part(ref), look.part(sets[0]))}."
+    )
+    changed = f"Some boards have a jumper that raises this, so see that nothing else is joined to {sets[0]}."
+    if not size:
+        return f"{said} {rule} {changed}"
+    cell = float(size[1].replace(",", ".")) * (0.001 if size[2] else 1)
+    if amps > 1.05 * cell:
+        return (
+            f"No, not as it is. {said} That is {amps / cell:.2g} times what a {amount(cell, 'A')}h cell should take, "
+            f"and it can overheat. {rule} A larger resistor at {sets[0]} lowers the current."
+        )
+    return f"Yes, if it is a single 3.7 V lithium cell with a protection circuit. {said} {rule} {changed}"
+
+
 def _charging(look: Look) -> str:
     desk = look.desk
-    ref = next((r for r in desk.board.parts if re.search(r"battery charger", desk.jobs.get(r, ""), re.I)), "")
+    ref = _charger(look)
     if not ref:
         return ""
     entry = look.spot(f"V:{desk.supply['net']}")
@@ -236,9 +280,14 @@ def _dead(look: Look) -> str:
     return _next(look)
 
 
+_CELL = (
+    r"\bcharg\w*\b[^?]*\d\s?m?Ah\b|\d\s?m?Ah\b[^?]*\bcharg\w*|\bcharg\w+\s+(?:current|speed|rate)\b"
+    r"|\bhow\s+(?:fast|quick\w*)\b[^?]*\bcharg|\b(?:can|could|may|safe)\b[^?]*\bcharg\w*\b[^?]*\b(?:batter\w+|cell|li-?po)\b"
+)
 _SAID = tuple(
     (re.compile(p, re.I), say)
     for p, say in (
+        (_CELL, _cell),
         (
             r"\b(?:spill\w*|spilt|coffee|tea|water|wet|rain|liquid|beer|soda|juice|drink)\b(?![^?]*\bproof)",
             _wet,
@@ -289,6 +338,11 @@ _SAID = tuple(
 )
 
 
+def by_rule_only(text: str) -> bool:
+    """Charging a lithium cell too fast is dangerous, so no model may reword the answer."""
+    return bool(re.search(_CELL, text, re.I))
+
+
 def matches(text: str) -> bool:
     return any(p.search(text) for p, _ in _SAID)
 
@@ -299,7 +353,7 @@ def complaint(look: Look) -> str:
     if look.asked.readings:
         return ""
     for pattern, say in _SAID:
-        if pattern.search(text) and (say in (_over, _turned, _hot_air, _fell, _wet) or not _NAMED.search(text)):
+        if pattern.search(text) and (say in (_cell, _over, _turned, _hot_air, _fell, _wet) or not _NAMED.search(text)):
             if said := say(look):
                 return f"{said} {safety.HEAT}" if say is _shorted else said
     return ""

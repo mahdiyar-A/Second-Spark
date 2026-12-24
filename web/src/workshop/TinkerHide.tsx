@@ -53,7 +53,7 @@ export function TinkerHide({ board, broken, onClose }: { board: BoardView; broke
 
   return (
     <div className={css.wrap} onPointerDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <section ref={box} className={css.envelope} data-sealed={code ? true : undefined} role="dialog" aria-modal="true" aria-label={own ? 'Hide this fault' : 'Hide this fault for a friend'} tabIndex={-1}
+      <section ref={box} className={css.envelope} data-sealed={code ? true : undefined} role="dialog" aria-modal="true" aria-label={own ? 'Hide this fault' : 'Hide this fault for somebody else'} tabIndex={-1}
         onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }}>
         <svg className={css.flap} viewBox="0 0 520 96" preserveAspectRatio="none" aria-hidden="true">
           <path d="M0 0H520L292 84q-32 11 -64 0z" fill="#c9a869" /><path d="M0 0L228 84q32 11 64 0L520 0" fill="none" stroke="#8d6f39" strokeWidth="1.500" />
@@ -64,9 +64,9 @@ export function TinkerHide({ board, broken, onClose }: { board: BoardView; broke
         <Close onClick={onClose} label="Put the envelope away" />
         {!code ? (
           <form onSubmit={(e) => { e.preventDefault(); void seal() }}>
-            <h2>{own ? 'Hide this fault for later' : 'Hide this fault for a friend'}</h2>
+            <h2>{own ? 'Hide this fault for later' : 'Hide this fault for somebody else'}</h2>
             <p>{own
-              ? 'A link cannot carry your own board to a friend, because only this browser has it. You can still seal the fault and hunt for it yourself.'
+              ? 'A link cannot carry your own board to somebody else, because only this browser has it. You can still seal the fault and look for it yourself.'
               : `They get a dead ${board.name}, a meter and your words. The link does not give the answer away.`}</p>
             <label htmlFor="hide-words">What is wrong with it, in the owner’s words? <small>Optional</small></label>
             <textarea id="hide-words" rows={2} maxLength={160} value={words} placeholder={seen[0]?.label ?? 'It worked yesterday.'} onChange={(e) => setWords(e.target.value)} />
