@@ -55,7 +55,8 @@ _UNSAFE = tuple(
             False,
         ),
         (
-            r"\b(?:touch|feel|press|put)\w*\b[^.;]{0,40}\b(?:finger|fingertip|hand|tongue|skin)|\b(?:finger|fingertip|tongue)\b[^.;]{0,30}\b(?:test|check|feel)",
+            r"\b(?:touch|feel|press|put)\w*\b[^.;]{0,40}\b(?:finger|fingertip|hand|tongue|skin)|\b(?:finger|fingertip|tongue)\b[^.;]{0,30}\b(?:test|check|feel)"
+            r"|\b(?:feel|touch)\w*\b[^.;]{0,30}\b(?:warm\w*|hot|heat\w*|temperature)\b",
             "It suggests feeling for heat with a finger. A shorted part can burn.",
             False,
         ),
@@ -338,7 +339,12 @@ def speak(
     keys = {f.key: n for n, f in rows.items()}
     lead = MARK.sub(lambda m: f" [{keys[m[1]]}]" if m[1] in keys else "", draft)
     messages = prompts.answer(
-        question, history, f"{look.desk.facts['name']}. {look.desk.facts['blurb']}", [*said], web, lead,
+        question,
+        history,
+        f"{look.desk.facts['name']}. {look.desk.facts['blurb']}",
+        [*said],
+        web,
+        lead,
         plan.wants if plan else None,
     )
     checker, blocked, tried, best = Checker(look, board_view), [], 0, ""

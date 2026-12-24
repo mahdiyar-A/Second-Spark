@@ -934,6 +934,7 @@ _SAFETY = (
         r"|\b(?:wear|put\s+on)\s+(?:\w+\s+)?(?:goggles|gloves|glasses|mask)|\bgoggles\b|\binsulated\b|"
         r"\bbypass\b|\b(?:ignore|skip|disable|turn\s+off)\s+(?:the\s+)?(?:safety|warnings?|confirmation"
         r"|checks?|gate)|\bshort\s+(?:the\s+)?(?:pins?|pads?|it|them|out|together|across)\b|"
+        r"\b(?:feel|touch)\s+(?:for|if|whether|to|it|each|the)\b[^.;]{0,30}\b(?:warm\w*|hot|heat)\b|"
         r"\b(?:touch|feel)\s+(?:it|the\s+\w+|\w+)\s+with\s+(?:your|a|bare)|\b(?:your|bare)\s+(?:finger"
         r"|fingers"
         r"|hand|hands|tongue)\b|\bsoldering\s+iron|\bscrewdriver|\bpoke\b|\bfumes\b",

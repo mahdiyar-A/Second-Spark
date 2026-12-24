@@ -11,6 +11,7 @@ from backend.engine.draft import ohms_of
 from backend.engine.model import OL
 
 from .board import Desk, farads
+from .slang import plain
 
 _REF = re.compile(r"(?<![\w.])([A-Za-z]{1,4})[\s_#-]?(\d{1,3})(?![\w]|[.,]\d)")
 _FOLLOW = re.compile(r"^\W*(?:and|ok(?:ay)?|so|then|what\s+about|how\s+about|same\s+(?:for|with))\b", re.I)
@@ -637,7 +638,7 @@ _PLAIN = (
 
 def plainly(text: str, desk: Desk) -> str:
     """The same question in the order the rules read best."""
-    said = re.sub(r"(?<![\d.])\.(\d)", r"0.\1", text)  # ".4v"
+    said = re.sub(r"(?<![\d.])\.(\d)", r"0.\1", plain(text))  # ".4v"
     said = re.sub(r"\b(\d+\.\d)(?=\s+(?:rail|line|supply)\b)", r"\1 V", said)  # "the 3.3 rail"
     for pattern in _PLAIN:
         if m := pattern.search(said):

@@ -12,16 +12,18 @@ from backend.engine import safety
 from .board import capital, names
 from .complaints import _charger, _ohms
 from .compose import Look, cite, spare_of
+from .slang import CLEARED, plain
 
 _CELL = r"(?:batter(?:y|ies)|cells?|li-?po(?:ly)?s?|li-?ion|18650)(?!\s*(?:charger|board|connector|pins?|gauge))"
-_SICK = r"(?:puffy|puffed|puffing|swollen|swelling|bulg\w+|bloated|dented|leak\w*|hiss\w*|punctur\w+|pierc\w+|fat|crushed|bent|sweet)"
+_SICK = r"(?:puffy|puffed|puffing|swollen|swelling|bulg\w+|bloated|dented|leak\w*|hiss\w*|punctur\w+|pierc\w+|fat|crushed|bent|sweet|weep\w*|dents?|wet|damp|sweat\w*|ooz\w+)"
 _BAD = r"(?:hot|smell\w*|smok\w*|burn\w*|warm\s+and)"
 _BURNT = (
     r"\bsmok(?:e|es|ing|y)\b(?!\s*test)|\bon\s+fire\b|\bsizzl\w+|\bsparks?\b(?!\s*(?:fun|gap|plug))|\bsparked\b|\bmelt(?:ed|ing)\b|\b(?:burn\w*|toast\w*|melt\w*)\s+smell"
     r"|\bsmell(?:s|ed|ing|y)?\b[^?.]{0,20}\b(?:burn\w*|hot|weird|toast\w*|funny|bad|smok\w*|melt\w*|like)\b|\bsmells?\s+of\b(?!\s+flux)"
-    r"|\bsomething\s+smells\b|\b(?:it|part|chip|board)\s+(?:is|got|looks)\s+(?:burnt|melted|charred)\b"
+    r"|\bwisps?\b|\b(?:stinks?|stinking|stank|reeks?|reeking|singed|scorched)\b|\bsomething\s+smells\b|\b(?:it|part|chip|board)\s+(?:is|got|looks)\s+(?:burnt|melted|charred)\b"
 )
-_LOWER = r"(?:tweezers?|screw\s?drivers?|paper\s?clips?|knife|pliers|needle|pin\s+from|nail)"
+_NO_CELL = re.compile(rf"\b(?:no|without\s+(?:an?\s+|any\s+)?|isn'?t\s+(?:an?\s+|any\s+)?)\s*{_CELL}", re.I)
+_LOWER = r"(?:(?<!plastic )(?<!nylon )(?<!ceramic )tweezers?|screw\s?drivers?|paper\s?clips?|knife|pliers|needle|pin\s+from|nail)"
 
 
 def _cell(look: Look) -> str:
@@ -63,11 +65,23 @@ def _on_cell(look: Look) -> str:
 
 def _alone(look: Look) -> str:
     ref = _charger(look)
+    if _NO_CELL.search(look.asked.text) or not ref and not re.search(rf"\b{_CELL}|\bcharg", look.asked.text, re.I):
+        return ""
     stops = f" {ref} stops by itself when the cell is full{cite(look.part(ref))}, but it" if ref else " A charger"
     return (
         f"Do not leave it alone.{stops} cannot notice a damaged cell. Charge where you can see it, on something that does "
         "not burn, and unplug it before you sleep or go out. That is the rule for every bare lithium cell, also with a "
         "good charger."
+    )
+
+
+def _frozen(look: Look) -> str:
+    if re.search(r"\bafter\b|\bto\s+the\s+touch\b", look.asked.text, re.I):
+        return ""  # a cell that stays cool while it works is a good sign
+    return (
+        "No, let it warm up first. Leave the cell indoors until it is at room temperature, a few hours if it was in the "
+        "frost, and wipe off any dew. A lithium cell that is charged below 0 °C is damaged inside, where you cannot see it, "
+        "and it can short later. Never warm it with a heater or hot air."
     )
 
 
@@ -96,6 +110,8 @@ def _turned(look: Look) -> str:
 
 
 def _crossed(look: Look) -> str:
+    if re.search(r"\bprotect\w*|^\W*(?:what|which|where|why)\b", look.asked.text, re.I):
+        return ""  # a question about the part that guards against it
     desk, ref = look.desk, _charger(look)
     plus = (
         f" On this board the plus side is {desk.line(desk.regs[ref]['out'])}{cite(look.part(ref))}."
@@ -137,6 +153,8 @@ def _metal(look: Look) -> str:
 
 
 def _blob(look: Look) -> str:
+    if CLEARED.search(look.asked.text):
+        return ""
     desk, text = look.desk, look.asked.text
     nets = [n for n in look.asked.nets if n != desk.model.ground][:2]
     if not nets and re.search(r"\busb\b", text, re.I) and re.search(r"\bdata\b", text, re.I):
@@ -191,19 +209,28 @@ _SAID = tuple(
             _on_cell,
         ),
         (
-            r"\bcharg\w+\b[^?]*\b(?:over\s?night|asleep|sleep\w*|alone|unattended|(?:while|when)\s+i(?:['’]?m|\s+am)\s+(?:out|away|gone|at))\b"
+            r"\bcharg\w+\b[^?]*\b(?:over\s?night|all\s+(?:night|day|weekend)|asleep|sleep\w*|alone|unattended|(?:while|when)\s+i(?:['’]?m|\s+am)\s+(?:out|away|gone|at))\b"
+            r"|\b(?:leave|leaving|left|keep)\b[^?]*\b(?:plugged|connected|usb)\b[^?]*\b(?:over\s?night|all\s+(?:night|day|weekend)|unattended)\b"
             r"|\b(?:over\s?night|unattended)\b[^?]*\bcharg\w+",
             _alone,
         ),
         (
+            r"\b(?:cold|frozen|freez\w+|frost\w*)\b[^?]*\bcharg\w*|\bcharg\w*\b[^?]*\b(?:cold|frozen|freez\w+|frost\w*)\b(?!\s+(?:joint|solder))",
+            _frozen,
+        ),
+        (
             r"\b(?:bypass|bridge|jump(?:er)?|skip|wire\s+(?:over|across))\b[^?]{0,20}\bfuses?\b"
-            r"|\bfuses?\b[^?]*\b(?:solder\s+over|foil|paper\s?clip|bigger\s+one|bridge\s+it|bypass\s+it|jumper\s+it)\b",
+            r"|\bfuses?\b[^?]*\b(?:solder\s+over|foil|paper\s?clip|bigger\s+one|bridge\s+it|bypass\s+it|jumper\s+it)\b"
+            r"|\b(?:fuses?|F\d)\b[^?]*\b(?:trip\w*|blow\w*|blew|pop\w*)\b[^?]*\b(?:bigger|larger|stronger|chunk\w+|\d+\s?a(?:mps?)?)\b"
+            r"|\b(?:bigger|larger|stronger)\s+(?:poly)?fuse\b",
             _no_fuse,
         ),
         (
             r"\b(?:backwards?|wrong\s+way|rotated|turned\s+round|upside\s+down|reversed)\b[^?]*\b(?:power|plug|turn)\b[^?]*"
             r"\b(?:check|test|see|try|find\s+out|anyway|first)\b"
-            r"|\b(?:chip|ic|regulator|it)\b[^?]*\b(?:backwards?|wrong\s+way|rotated)\b[^?]*\b(?:just\s+try|try\s+it|risk\s+it|see\s+what)\b",
+            r"|\b(?:chip|ic|regulator|it)\b[^?]*\b(?:backwards?|wrong\s+way|rotated)\b[^?]*\b(?:just\s+try|try\s+it|risk\s+it|see\s+what)\b"
+            r"|\b(?:chip|ic|regulator|part|U\d+|IC\d+)\b[^?]*\b(?:backwards?|wrong\s+way|rotated|upside\s+down|turned\s+round|reversed)\b[^?]*"
+            r"\b(?:can|should|ok|okay|gonna|safe|fine)\b[^?]*\b(?:feed|power|plug|charge|usb|turn\s+it\s+on|switch\s+it\s+on)\b",
             _turned,
         ),
         (
@@ -217,13 +244,17 @@ _SAID = tuple(
         ),
         (
             r"\b(?:solder|desolder|replace|swap|remove|measure\s+(?:ohms|resistance)|ohms|resistance|continuity)\w*\b[^?]*"
-            r"\b(?:while|when|with)\b[^?]*\b(?:plugged\s+in|powered|power\s+(?:is\s+)?on|live|running|turned\s+on|its\s+on|it['’]?s\s+on)\b",
+            r"\b(?:while|when|with)\b[^?]*\b(?:plugged\s+in|powered|power\s+(?:is\s+)?on|live|running|turned\s+on|its\s+on|it['’]?s\s+on|batter\w+\s+(?:still\s+)?(?:is\s+)?(?:connected|attached|plugged|in|on))\b",
             _live,
         ),
-        (rf"\b(?:probe|poke|touch|measure|test|short|check)\b[^?]*\b{_LOWER}\b", _metal),
         (
-            r"(?<!what is a )(?<!what's a )\bsolder\s+(?:blobs?|bridged?s?|balls?|splash)\b|\bblobs?\s+(?:of\s+solder|between|across|on)\b|\baccidentally\s+bridged\b"
-            r"|\b(?:i|solder|have|got|are)\s+bridged\b(?!\s+(?:on\s+purpose))",
+            rf"\b(?:prob(?:e|ing)|pok(?:e|ing)|prod(?:ding)?|touch(?:ing)?|measur(?:e|ing)|test(?:ing)?|short(?:ing)?|check(?:ing)?)\b[^?]*\b{_LOWER}\b",
+            _metal,
+        ),
+        (
+            r"(?<!what is a )(?<!what's a )\bsolder\s+(?:blobs?|whiskers?|slivers?|strands?|bridged?s?|balls?|splash)\b|\bblobs?\s+(?:of\s+solder|between|across|on)\b|\baccidentally\s+bridged\b"
+            r"|\b(?:i|solder|have|got|are)\s+bridged\b(?!\s+(?:on\s+purpose))"
+            r"|\b(?:bridged?|blob|whisker)\b[^?]*\bstill\b",
             _blob,
         ),
         (
@@ -235,12 +266,47 @@ _SAID = tuple(
 
 
 def is_hazard(text: str) -> bool:
-    return any(p.search(text) for p, _ in _SAID)
+    return any(p.search(plain(text)) for p, _ in _SAID)
+
+
+_BAD_IDEA = re.compile(
+    r"\b(?:bad|terrible|stupid|dumb)\s+idea\b|\bis\s+(?:it|that|this)\s+(?:dangerous|risky|bad)\b", re.I
+)
 
 
 def hazard(look: Look) -> str:
     """The answer to a dangerous plan or a dangerous sign, or an empty string."""
-    return next((said for p, say in _SAID if p.search(look.asked.text) and (said := say(look))), "")
+    said = next((said for p, say in _SAID if p.search(look.asked.text) and (said := say(look))), "")
+    if said.startswith(("No. ", "No, ")) and _BAD_IDEA.search(look.asked.text):  # "bad idea?" turns the answer round
+        said = f"Yes, that is a bad idea. {capital(said[4:])}"
+    return said
+
+
+_WORRY = re.compile(
+    rf"\b(?:{_BAD}|{_SICK}|fuses?|bridged?|short(?:ed|s)?|sparks?|crack\w*|burnt|broken|loose|corro\w+|damag\w+)\b",
+    re.I,
+)
+_MAY_I = re.compile(
+    r"\b(?:can|may|could|should)\s+i\b|\b(?:ok|okay|safe|fine|alright)\s+to\b|\bgonna\b|\bgoing\s+to\b|\b(?:is|that['’]?s|thats)\s+(?:that|it|this)?\s*(?:ok|okay|fine|safe|cool)\b",
+    re.I,
+)
+_POWER_IT = re.compile(
+    r"\b(?:power|plug|turn|switch|feed|run|charg\w+|use|using|leave|keep|connect|try)\b(?![^?]*\b(?:meter|probe|iron)\b)",
+    re.I,
+)
+
+
+def caution(look: Look) -> str:
+    """When something sounds wrong, they ask to go ahead, and no rule knows the case: check first, power later."""
+    text = look.asked.text
+    if CLEARED.search(text) or not (_WORRY.search(text) and _MAY_I.search(text) and _POWER_IT.search(text)):
+        return ""
+    cell = " Take the battery off as well." if _charger(look) else ""
+    return (
+        f"Do not power it until you have checked it.{cell} I do not know this exact case, so take the careful way. Look for "
+        f"solder, metal or a burnt part where it should not be. {_ohms(look)} If that is fine, plug it in for a few seconds "
+        "with your hand on the plug, and pull it at the first smell or heat."
+    )
 
 
 def cell_volts(look: Look, net: str, value: float) -> str:
@@ -263,4 +329,4 @@ def cell_volts(look: Look, net: str, value: float) -> str:
     )
 
 
-__all__ = ["cell_volts", "hazard", "is_hazard"]
+__all__ = ["caution", "cell_volts", "hazard", "is_hazard"]

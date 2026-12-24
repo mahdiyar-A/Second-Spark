@@ -11,7 +11,7 @@ from .complaints import complaint, matches
 from .compose import Look, cite, job
 from .handy import handy
 from .handy import matches as is_handy
-from .hazards import cell_volts, hazard, is_hazard
+from .hazards import caution, cell_volts, hazard, is_hazard
 
 
 def _thanks(look: Look) -> str:
@@ -276,4 +276,7 @@ def everyday(look: Look) -> str:
     for pattern, say in _ASKED:
         if pattern.search(look.asked.text) and (text := say(look)):
             return text
+    if look.asked.kind not in ("feed", "swap") and (said := caution(look)):
+        look.alarm = True
+        return said
     return ""

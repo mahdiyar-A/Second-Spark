@@ -7,8 +7,9 @@ import re
 from backend.engine.model import show
 
 from .board import Fact, amount, capital, farads, names
-from .complaints import _charger
+from .complaints import _charger, _ohms, charge_amps
 from .compose import Look, cite, job, spare_of
+from .slang import CLEARED
 
 _GENERIC = set(
     "the and for lost lifted tiny small little part capacitor resistor with from this that board line".split()
@@ -224,10 +225,167 @@ def _selector(look: Look) -> str:
     )
 
 
+def _flux(look: Look) -> str:
+    return (
+        "Yes, that is normal. Flux smokes and smells while you solder, and for a little while after. Let the board cool, then "
+        "brush it with isopropyl alcohol so that no sticky flux stays behind. A sharp smell of burnt plastic, or a smell that "
+        "comes back with the power on, is not flux: pull the plug then."
+    )
+
+
+def _cleared(look: Look) -> str:
+    return (
+        f"Yes, after one last check. {_ohms(look)} If they read like that, plug it in and keep a hand on the plug for the "
+        "first minute. Pull it if anything smells, or if a part gets hot."
+    )
+
+
+def _idle(look: Look) -> str:
+    desk = look.desk
+    bare = re.search(r"\b(?:no|without\s+an?|isn['’]?t\s+an?y?)\s+(?:batter|cell|li-?po)", look.asked.text, re.I)
+    if _charger(look) and not bare:
+        return ""
+    why = "With no battery on it there is nothing here that charges" if bare else "No part here charges a battery"
+    return (
+        f"Yes, if it works as it should. {why}, and the board only draws what its own parts need "
+        f"from {desk.line(desk.supply['net'])}{cite(look.net(desk.supply['net']))}. Lay it on something that does not conduct, "
+        "with no loose metal near it. If a part gets hot while nothing is connected, do not leave it on."
+    )
+
+
+def _lights(look: Look) -> list[tuple[str, bool]]:
+    """The lights on the status pin of the battery charger, and if each one is lit while it charges."""
+    desk, chip = look.desk, _charger(look)
+    if not chip or not re.match(r"MCP7383[12]|TP4054|BL4054|LTC4054", desk.board.parts[chip].value, re.I):
+        return []
+    line = next((p.net for p in desk.board.parts[chip].pads if p.number == "1"), None)
+    if not line or line in desk.power or line == desk.model.ground:
+        return []
+
+    def beyond(net: str, but: str) -> set[str]:
+        """The line itself, and what one resistor joins to it."""
+        ways = [r for r in desk.on(net) if r != but and desk.kinds[r] == "resistor"]
+        return {net} | {n for r in ways for n in desk.nets(r)}
+
+    found = []
+    for ref in (r for r, k in desk.kinds.items() if k == "led"):
+        ends = [beyond(n, ref) for n in desk.nets(ref) if n]
+        if len(ends) != 2 or not any(line in e for e in ends):
+            continue
+        far = ends[0] if line in ends[1] else ends[1]
+        if desk.model.ground in far:
+            if re.match(r"MCP73831", desk.board.parts[chip].value, re.I):  # the others cannot push this pin up
+                found.append((ref, False))
+        elif far & set(desk.power):
+            found.append((ref, True))
+    return found
+
+
+def _full(look: Look) -> str:
+    chip, lights = _charger(look), _lights(look)
+    if not lights:
+        return ""
+    says = [
+        f"{ref} is lit while it charges and goes dark when the battery is full"
+        if on
+        else f"{ref} comes on when the battery is full"
+        for ref, on in lights
+    ]
+    yes = "Yes. " if lights[0][1] and not re.match(r"\W*how", look.asked.text, re.I) else ""
+    return (
+        f"{yes}{capital(names(says))}{cite(look.part(chip), *[look.part(r) for r, _ in lights])}. "
+        f"{chip} switches that through its status pin. With no battery connected the lights can flicker or stay on, and "
+        "that is not a fault."
+    )
+
+
+def _hours(look: Look) -> str:
+    """Capacity over current, plus the slow last part of a lithium charge."""
+    size = re.search(r"(\d+(?:[.,]\d+)?)\s?(m?)Ah\b", look.asked.text, re.I)
+    amps, setter = charge_amps(look)
+    chip = _charger(look)
+    if not chip:
+        return ""
+    if not amps:
+        return (
+            f"Divide the size of the battery by the charging current, then add a fifth: 500 mAh at 100 mA takes about 6 hours. "
+            f"This design does not say plainly which current {chip} gives{cite(look.part(chip))}."
+        )
+    cell = float(size[1].replace(",", ".")) * (0.001 if size[2] else 1) if size else 0.5
+    if amps > 1.05 * cell:
+        return ""  # too fast for that cell, which another answer explains
+    hours = 1.2 * cell / amps
+    given = f"{hours:.0f} hours" if hours >= 1.95 else f"{hours:.1f} hours"
+    return (
+        f"About {given} for {'a' if size else 'an empty'} {amount(cell, 'A')}h battery. {chip} gives about {amount(amps, 'A')}, set by "
+        f"{setter}{cite(look.part(chip), look.part(setter))}, and the last part always goes slower. Stay near it while it charges."
+    )
+
+
+def _fuse_at(look: Look) -> str:
+    desk = look.desk
+    if any(k == "fuse" for k in desk.kinds.values()):
+        return ""
+    entry = desk.supply["net"]
+    return (
+        f"There is no fuse on this board. {capital(desk.line(entry))} goes straight from {desk.supply['part']} to the parts"
+        f"{cite(look.net(entry))}, so only the port or charger you plug it into limits the current. {_ohms(look)}"
+    )
+
+
+def _iron(look: Look) -> str:
+    said = re.search(r"\b([1-9]\d\d)\b", look.asked.text)
+    if not said:
+        return ""
+    heat = int(said[1])
+    fahrenheit = heat > 480 or bool(re.search(r"\d\s?°?\s?f\b|fahrenheit", look.asked.text, re.I))
+    celsius = (heat - 32) * 5 / 9 if fahrenheit else heat
+    shown = f"{heat} °F, which is about {celsius:.0f} °C," if fahrenheit else f"{heat} °C"
+    tip = (
+        " Heat the pad and the pin together for two or three seconds, then feed the solder in. A pin on a wide ground area "
+        "takes longer, so use a wider tip there and not more heat."
+    )
+    if celsius < 290:
+        return f"No, {shown} is on the cold side. Set it to 320 to 350 °C for solder with lead, and 350 to 380 °C without.{tip}"
+    if celsius > 400:
+        return f"That is too hot: {shown} can lift pads and burn the flux. Go down to 350 °C.{tip}"
+    unit = (
+        ""
+        if fahrenheit
+        else " If your iron shows Fahrenheit, 350 is far too cold: set 660 there."
+        if heat == 350
+        else ""
+    )
+    return f"Yes, {shown} is fine for this, with lead or without.{unit}{tip}"
+
+
+def _plastic(look: Look) -> str:
+    return (
+        "Yes, plastic tweezers are fine for holding small parts, and they cannot short anything. Two limits: they melt near a "
+        "hot iron, and plain plastic can carry static, so touch bare grounded metal before you go near a chip. Fine metal "
+        "tweezers grip better while you solder."
+    )
+
+
 _V33 = r"(?:\d\.\d\s?v?|\dv\d|\d\s?v(?:olts?)?)"
 _SAID = tuple(
     (re.compile(p, re.I), say)
     for p, say in (
+        (r"\bsmell\w*\b[^?]*\bflux\b|\bflux\b[^?]*\b(?:smell\w*|smok\w*)", _flux),
+        (rf"(?:{CLEARED.pattern})[^?]*\b(?:plug|power|turn|switch|safe|connect)", _cleared),
+        (
+            r"\b(?:leave|leaving|left|keep|stay\w*|run)\b[^?]*\b(?:over\s?night|all\s+(?:night|day|week\w*)|24/7|for\s+days)",
+            _idle,
+        ),
+        (
+            r"\b(?:lights?|leds?|lamp|D\d+|LED\d+)\b[^?]*\b(?:full|charged|done\s+charging|finish\w*)\b"
+            r"|\bhow\b[^?]*\bknow\b[^?]*\b(?:full|charged|done\s+charging)\b",
+            _full,
+        ),
+        (r"\bhow\s+(?:long|many\s+hours)\b[^?]*\bcharg|\bcharg\w*\s+time\b", _hours),
+        (r"\bwhere\b[^?]*\bfuse\b|\b(?:is\s+there|does\s+(?:it|this)\s+have|has\s+it)\b[^?]*\bfuse\b", _fuse_at),
+        (r"\b(?:iron|solder\w*)\b[^?]*\b[1-9]\d\d\b(?!\s?(?:ma|ohm|mv|k|r|w|p|n)\b)", _iron),
+        (r"\b(?:plastic|nylon|ceramic)\s+tweezers\b", _plastic),
         (
             rf"\b(?:part|which|what|who|where)\b[^?]*\b(?:makes?|made|turns?|generates?|generated|produces?|creates?|steps?|converts?)\b"
             rf"[^?]*\b{_V33}(?!\w)|\bwhere\b[^?]*\b{_V33}\s+(?:is\s+|gets?\s+)?(?:made|generated|produced)\b",

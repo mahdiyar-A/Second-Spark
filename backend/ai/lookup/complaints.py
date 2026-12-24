@@ -88,9 +88,23 @@ def _charger(look: Look) -> str:
     return next((r for r in desk.board.parts if re.search(r"battery charger", desk.jobs.get(r, ""), re.I)), "")
 
 
+def charge_amps(look: Look) -> tuple[float, str]:
+    """How much current the battery charger gives, and the resistor that sets it. Zero when the design does not say."""
+    desk, ref = look.desk, _charger(look)
+    if not ref or not re.match(r"MCP7383[12]|TP4054|BL4054|LTC4054", desk.board.parts[ref].value, re.I):
+        return 0.0, ""
+    line = next((p.net for p in desk.board.parts[ref].pads if p.number == "5"), None)
+    sets = (
+        [r for r in desk.on(line) if desk.kinds[r] == "resistor" and desk.model.ground in desk.nets(r)] if line else []
+    )
+    ohms = ohms_of(desk.board.parts[sets[0]].value.strip("\\ ")) if len(sets) == 1 else None
+    # these chips put 1 V on that pin and pass on a thousand times its current
+    return (1000 / ohms, sets[0]) if ohms else (0.0, "")
+
+
 def _cell(look: Look) -> str:
     """How fast this board charges, against how big the cell is. Too fast for a small cell can start a fire."""
-    desk, ref = look.desk, _charger(look)
+    ref = _charger(look)
     size = re.search(r"(\d+(?:[.,]\d+)?)\s?(m?)Ah\b", look.asked.text, re.I)
     rule = (
         "A lithium cell should not take more current than its own size: 100 mA for a 100 mAh cell, 500 mA for a "
@@ -101,27 +115,21 @@ def _cell(look: Look) -> str:
             "No, not as far as the design shows. I find no battery charger on this board, and a lithium cell must only "
             "be charged by a chip made for it."
         )
-    known = re.match(r"MCP7383[12]|TP4054|BL4054|LTC4054", desk.board.parts[ref].value, re.I)
-    line = next((p.net for p in desk.board.parts[ref].pads if p.number == "5"), None) if known else None
-    sets = [r for r in desk.on(line) if desk.kinds[r] == "resistor" and desk.model.ground in desk.nets(r)] if line else []
-    ohms = ohms_of(desk.board.parts[sets[0]].value.strip("\\ ")) if len(sets) == 1 else None
-    if not ohms:
+    amps, setter = charge_amps(look)
+    if not amps:
         return (
             f"It depends on the charging current, and this design does not say it plainly{cite(look.part(ref))}. "
             f"{rule} Look up how {ref} is set before you connect a small cell."
         )
-    amps = 1000 / ohms  # these chips put 1 V on that pin and pass on a thousand times its current
-    said = (
-        f"{ref} charges at about {amount(amps, 'A')} here, set by {sets[0]}{cite(look.part(ref), look.part(sets[0]))}."
-    )
-    changed = f"Some boards have a jumper that raises this, so see that nothing else is joined to {sets[0]}."
+    said = f"{ref} charges at about {amount(amps, 'A')} here, set by {setter}{cite(look.part(ref), look.part(setter))}."
+    changed = f"Some boards have a jumper that raises this, so see that nothing else is joined to {setter}."
     if not size:
         return f"{said} {rule} {changed}"
     cell = float(size[1].replace(",", ".")) * (0.001 if size[2] else 1)
     if amps > 1.05 * cell:
         return (
             f"No, not as it is. {said} That is {amps / cell:.2g} times what a {amount(cell, 'A')}h cell should take, "
-            f"and it can overheat. {rule} A larger resistor at {sets[0]} lowers the current."
+            f"and it can overheat. {rule} A larger resistor at {setter} lowers the current."
         )
     return f"Yes, if it is a single 3.7 V lithium cell with a protection circuit. {said} {rule} {changed}"
 
@@ -169,7 +177,9 @@ def _bus(look: Look) -> str:
             "them sits near 0 V, look for a solder bridge or a loose pull-up."
         )
     else:
-        said.append("With nothing talking, SDA and SCL rest high. If one sits near 0 V, it is shorted or not pulled up.")
+        said.append(
+            "With nothing talking, SDA and SCL rest high. If one sits near 0 V, it is shorted or not pulled up."
+        )
     said.append("Swapped SDA and SCL wires, or no shared ground, look exactly like a dead sensor.")
     return " ".join(said)
 
@@ -180,7 +190,9 @@ def _unseen(look: Look) -> str:
     talk = next((r for r in desk.board.parts if re.search(r"^The USB chip", desk.jobs.get(r, ""))), "")
     main = next((r for r in desk.board.parts if re.search(r"runs (?:your|the) program", desk.jobs.get(r, ""))), "")
     data = [n for n in desk.board.nets if re.search(r"USB.?D|(?<![A-Z])D[+\-PM](?![A-Z])", n.upper())]
-    said = ["Try another cable first. Many only carry power, and then the light comes on and the computer sees nothing."]
+    said = [
+        "Try another cable first. Many only carry power, and then the light comes on and the computer sees nothing."
+    ]
     plug = desk.supply["part"]
     if data:
         said.append(
@@ -304,6 +316,28 @@ def _restarts(look: Look) -> str:
     return " ".join(said)
 
 
+def _touchy(look: Look) -> str:
+    """It comes and goes with a press or a bend: a contact that opens, and not a part that failed."""
+    desk, rail, entry = look.desk, _rail(look), look.desk.supply["net"]
+    regs = list(desk.regs)[:1]
+    line = [r for r in dict.fromkeys([desk.supply["part"], *regs, _main(look)]) if r]
+    said = [
+        "That points at a joint or a contact that opens when the board moves, not at a dead part. A drop cracks solder "
+        f"joints, the big and heavy parts first. Begin with {names(line)}{cite(*[look.part(r) for r in line])}.",
+        "Unplug it and look at each joint from the side, in good light: a dull ring or a hairline around a pin is a crack.",
+    ]
+    spots = [s for n in dict.fromkeys([entry, rail]) if (s := look.spot(f"V:{n}"))]
+    if spots:
+        reads = [f"{desk.line(s.nets[0])} should stay at {s.data['healthy']}{cite(s)}" for s in spots]
+        said.append(
+            "To catch it, clip the meter on, plug it in, and press beside one part at a time with a dry wooden stick: "
+            f"{names(reads)}. The place where "
+            "it jumps is the joint."
+        )
+    said.append("Then heat that joint again with fresh solder and flux, with the power off.")
+    return " ".join(said)
+
+
 def _chip_dead(look: Look) -> str:
     """Rule everything else out first. A main chip is rarely the cause, and it is the hardest part to replace."""
     desk, rail, ref = look.desk, _rail(look), _main(look)
@@ -311,7 +345,9 @@ def _chip_dead(look: Look) -> str:
         return ""
     said = [f"Rule out the rest first, because {ref} is the hardest part to replace{cite(look.part(ref))}."]
     if spot := look.spot(f"V:{rail}"):
-        said.append(f"One: {desk.line(rail)} has to read {spot.data['healthy']}{cite(spot)}. Without that no chip can run.")
+        said.append(
+            f"One: {desk.line(rail)} has to read {spot.data['healthy']}{cite(spot)}. Without that no chip can run."
+        )
     said.append(
         "Two: hold its boot button or pin while you plug it in, and see if the computer or the programmer finds it. If it "
         "answers, the chip lives and the program is the problem."
@@ -327,7 +363,9 @@ def _chip_dead(look: Look) -> str:
 
 def _stuck(look: Look) -> str:
     """The sensor answers with the same number each time."""
-    if not re.search(r"\bsensor|temperature|humidity|pressure", " ".join([look.asked.text, *look.desk.jobs.values()]), re.I):
+    if not re.search(
+        r"\bsensor|temperature|humidity|pressure", " ".join([look.asked.text, *look.desk.jobs.values()]), re.I
+    ):
         return ""
     bus = _bus(look)
     if not bus:
@@ -365,6 +403,11 @@ _SAID = tuple(
             r"\b(?:soldered|fitted|installed|mounted|put)\b[^?]*\b(?:backwards?|wrong\s+way|reversed|rotated|upside\s+down"
             r"|other\s+way)\b",
             _turned,
+        ),
+        (
+            r"\b(?:when(?:ever)?|if|every\s+time|unless|until)\s+(?:i|you|it|the\s+board)\b[^?.]{0,20}\b(?:touch|press|push|wiggl|bend|bent|flex|mov|tap|squeez|jiggl|shak|bump)\w*"
+            r"(?![^?.]*\b(?:button|reset|switch|key|tweezers|probe)\b)|\bloose\s+(?:contact|connection|joint)\b|\b(?:wiggl|jiggl)\w+\b",
+            _touchy,
         ),
         (r"\b(?:fell|came|broke|knocked|ripped|popped)\s+(?:\w+\s+)?off\b", _fell),
         (r"\b(?:need|without|have\s+to\s+have)\b[^?]*\bhot\s*air\b", _hot_air),
@@ -430,7 +473,9 @@ def complaint(look: Look) -> str:
     if look.asked.readings:
         return ""
     for pattern, say in _SAID:
-        if pattern.search(text) and (say in (_cell, _over, _turned, _hot_air, _fell, _wet) or not _NAMED.search(text)):
+        if pattern.search(text) and (
+            say in (_cell, _over, _turned, _hot_air, _fell, _wet, _touchy) or not _NAMED.search(text)
+        ):
             if said := say(look):
                 return f"{said} {safety.HEAT}" if say is _shorted else said
     return ""

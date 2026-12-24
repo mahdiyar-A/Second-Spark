@@ -135,3 +135,9 @@ def test_a_model_picks_signs_only_from_the_list_and_never_a_reading(client):
     model({"signs": ["no_usb", "made_up"], "about": "aliens landed on it", "readings": [{"id": "V:VBUS", "value": 9}]})
     said = listen(client, "esp32-dev", "my laptop ignores the thing since I dropped it")
     assert [s["id"] for s in said["signs"]] == ["no_usb"] and said["readings"] == [] and said["about"] == ""
+
+
+def test_a_model_may_not_guess_heat_that_nobody_mentioned(client):
+    model({"signs": ["no_usb", "hot"], "about": ""})
+    said = listen(client, "esp32-dev", "my laptop ignores it since I dropped it")
+    assert [s["id"] for s in said["signs"]] == ["no_usb"]
