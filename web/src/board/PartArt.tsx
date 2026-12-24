@@ -1,6 +1,6 @@
 import { memo } from 'react'
 import type { BoardView, Part } from '../api/types'
-import { bodyBox, centre, chipFrame, lookOf, marking, nearestEdge, padHalf, passiveFrame, pitchOf, plugFrame, type Box } from './geometry'
+import { bodyBox, centre, chipFrame, lookOf, marking, nearestEdge, padHalf, passiveFrame, pitchOf, plugFrame, straight, type Box } from './geometry'
 
 type Frame = Pick<BoardView, 'width' | 'height'>
 
@@ -303,7 +303,11 @@ function Crystal({ part }: { part: Part }) {
 export const PartArt = memo(function PartArt({ part, board }: { part: Part; board: Frame }) {
   switch (lookOf(part)) {
     case 'passive': return <Passive part={part} />
-    case 'chip': return <Chip part={part} />
+    case 'chip': {
+      const { part: even, tilt } = straight(part)
+      const [x, y] = centre(part)
+      return tilt ? <g transform={`rotate(${tilt} ${x} ${y})`}><Chip part={even} /></g> : <Chip part={part} />
+    }
     case 'header': return <Header part={part} />
     case 'usb': return <Usb part={part} board={board} />
     case 'plug': return <Plug part={part} />

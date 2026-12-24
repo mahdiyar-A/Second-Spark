@@ -124,6 +124,7 @@ export function lookOf(part: Part): Look {
     case 'resistor': case 'capacitor': case 'led': case 'ferrite': case 'diode': case 'fuse':
       return part.pads.length === 2 ? 'passive' : 'box'
     case 'chip': case 'regulator':
+      if (/^pro.?micro$/i.test(part.value)) return 'lands' // two rows of pins that a drawing calls a chip
       return part.pads.length > 2 ? 'chip' : 'box'
     case 'crystal':
       return 'crystal'
@@ -132,7 +133,7 @@ export function lookOf(part: Part): Look {
     case 'connector':
       return socketOf(part)
     default:
-      return 'box'
+      return part.pads.length === 1 ? 'lands' : 'box' // a bare spot for a clip or a probe
   }
 }
 
@@ -140,6 +141,32 @@ export interface Lead { x1: number; y1: number; x2: number; y2: number; w: numbe
 
 /** Which way each pad's lead runs: outwards along its long side, by majority for small packages with a tab. */
 export function chipFrame(part: Part): { body: Box; leads: Lead[] } {
+  return frameOf(straight(part).part)
+}
+
+const straights = new WeakMap<Part, { part: Part; tilt: number }>()
+/** A chip that sits at a slant, turned back so that it can be drawn straight, and how far to turn the drawing. */
+export function straight(part: Part): { part: Part; tilt: number } {
+  let said = straights.get(part)
+  if (!said) {
+    const slant = part.pads.length > 7 ? ((part.pads[0].angle % 90) + 90) % 90 : 0
+    const tilt = slant > 8 && slant < 82 && part.pads.every((p) => Math.abs((((p.angle - slant) % 90) + 90) % 90) < 1) ? slant : 0
+    said = { part, tilt }
+    if (tilt) {
+      const [cx, cy] = centre(part)
+      const turn = (tilt * Math.PI) / 180 // angles on a board run against the clock, and y points down
+      const [c, s] = [Math.cos(turn), Math.sin(turn)]
+      const pads = part.pads.map((p) => ({ ...p, x: cx + (p.x - cx) * c - (p.y - cy) * s, y: cy + (p.x - cx) * s + (p.y - cy) * c, angle: p.angle - slant }))
+      const reach = pads.map((p) => { const [hx, hy] = padHalf(p); return [p.x - hx, p.y - hy, p.x + hx, p.y + hy] })
+      const bbox: Part['bbox'] = [Math.min(...reach.map((r) => r[0])), Math.min(...reach.map((r) => r[1])), Math.max(...reach.map((r) => r[2])), Math.max(...reach.map((r) => r[3]))]
+      said = { part: { ...part, pads, bbox }, tilt: -tilt }
+    }
+    straights.set(part, said)
+  }
+  return said
+}
+
+function frameOf(part: Part): { body: Box; leads: Lead[] } {
   const [cx, cy] = centre(part)
   // The cooling pad under the middle of a chip, often cut into squares, has no lead of its own.
   const under = (p: Pad) => Math.abs(p.x - cx) < (part.bbox[2] - part.bbox[0]) * 0.28 && Math.abs(p.y - cy) < (part.bbox[3] - part.bbox[1]) * 0.28

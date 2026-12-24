@@ -1,6 +1,6 @@
 import { memo, useMemo, type ReactNode } from 'react'
 import type { BoardView, Mask, Pad, Track } from '../api/types'
-import { bodyBox, centre, chipFrame, joinOutline, lookOf, n, padHalf, passiveFrame, placeLabels } from './geometry'
+import { bodyBox, centre, chipFrame, joinOutline, lookOf, n, padHalf, passiveFrame, placeLabels, straight } from './geometry'
 import { PartArt } from './PartArt'
 import { strokeText } from './strokes'
 
@@ -119,9 +119,10 @@ export const BoardShadows = memo(function BoardShadows({ board, bare }: { board:
       {board.parts.map((part) => {
         if (bare?.has(part.ref) || lookOf(part) === 'lands') return null
         const b = bodyBox(part, board)
+        const tilt = lookOf(part) === 'chip' ? straight(part).tilt : 0
         const h = { passive: 0.16, chip: 0.24, header: 0.55, usb: 0.55, plug: 0.6, jack: 0.9, card: 0.3, screws: 0.9, lands: 0, tact: 0.5, slide: 0.4, crystal: 0.22, box: 0.3 }[lookOf(part)]
         return (
-          <g key={part.ref}>
+          <g key={part.ref} transform={tilt ? `rotate(${tilt} ${b.x + b.w / 2} ${b.y + b.h / 2})` : undefined}>
             <rect x={b.x + h * 0.8} y={b.y + h * 1.3} width={b.w} height={b.h} rx="0.3" opacity="0.2" />
             <rect x={b.x + h * 0.45} y={b.y + h * 0.75} width={b.w} height={b.h} rx="0.2" opacity="0.32" />
           </g>
