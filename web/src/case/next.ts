@@ -54,6 +54,11 @@ export function nextMove(s: State): NextMove {
   if (v.state === 'not_solved' || !test) {
     return { kind: 'verdict', test: null, button: 'See what is known', title: 'No test left would settle it.', detail: 'See what is known and what is still open.' }
   }
+  // A line that is almost joined to ground is never given full power. Only a heat check with the current held low is left.
+  const short = file.clues.find((c) => c.type === 'resistance' && c.label.includes('to ground') && typeof c.value === 'number' && c.value < 10 && !c.ok)
+  if (test.powered && short && !file.safety.confirmed) {
+    return { kind: 'cover', test, button: 'Lift the cover', title: 'Set the supply to a low current first.', detail: 'There is a short, so never give it full power. Read the warning on the supply first.' }
+  }
   if (test.powered && !file.safety.confirmed) {
     return {
       kind: 'cover', test, button: 'Lift the cover', title: 'Switch the bench supply on.',
@@ -61,7 +66,7 @@ export function nextMove(s: State): NextMove {
     }
   }
   if (file.mode === 'repair') {
-    return { kind: 'enter', test, button: null, title: sentence(test.label), detail: test.how }
+    return { kind: 'enter', test, button: null, title: sentence(test.label), detail: short && !test.powered ? `Keep the power off until the short is found. ${test.how}` : test.how }
   }
   return { kind: 'probe', test, button: verbs[test.type], title: sentence(test.label), detail: test.how }
 }

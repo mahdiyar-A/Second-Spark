@@ -72,12 +72,15 @@ export interface Lead { x1: number; y1: number; x2: number; y2: number; w: numbe
 
 /** Which way each pad's lead runs: outwards along its long side, by majority for small packages with a tab. */
 export function chipFrame(part: Part): { body: Box; leads: Lead[] } {
-  const across = part.pads.filter((p) => padHalf(p)[0] >= padHalf(p)[1]).length
-  const quad = part.pads.length > 16 && across > 0 && across < part.pads.length
   const [cx, cy] = centre(part)
+  // The cooling pad under the middle of a chip, often cut into squares, has no lead of its own.
+  const under = (p: Pad) => Math.abs(p.x - cx) < (part.bbox[2] - part.bbox[0]) * 0.28 && Math.abs(p.y - cy) < (part.bbox[3] - part.bbox[1]) * 0.28
+  const legs = part.pads.length > 6 ? part.pads.filter((p) => !under(p)) : part.pads
+  const across = legs.filter((p) => padHalf(p)[0] >= padHalf(p)[1]).length
+  const quad = legs.length > 16 && across > 0 && across < legs.length
   const sideOf = (p: Pad): Edge => {
     const [hx, hy] = padHalf(p)
-    const horizontal = quad ? hx >= hy : across * 2 >= part.pads.length
+    const horizontal = quad ? hx >= hy : across * 2 >= legs.length
     return horizontal ? (p.x < cx ? 'left' : 'right') : p.y < cy ? 'top' : 'bottom'
   }
   let [x1, y1, x2, y2] = part.bbox
@@ -85,7 +88,7 @@ export function chipFrame(part: Part): { body: Box; leads: Lead[] } {
   const inner = { left: bx1, right: bx2, top: by1, bottom: by2 }
   let horizontal = false
   let vertical = false
-  for (const p of part.pads) {
+  for (const p of legs) {
     const [hx, hy] = padHalf(p)
     const side = sideOf(p)
     if (side === 'left') { inner.left = Math.max(inner.left, p.x + hx * 0.2); horizontal = true }
@@ -96,7 +99,7 @@ export function chipFrame(part: Part): { body: Box; leads: Lead[] } {
   if (horizontal) { x1 = inner.left; x2 = inner.right }
   if (vertical) { y1 = inner.top; y2 = inner.bottom }
   const body = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 }
-  const leads = part.pads.map((p) => {
+  const leads = legs.map((p) => {
     const [hx, hy] = padHalf(p)
     switch (sideOf(p)) {
       case 'left': return { x1: body.x, y1: p.y, x2: p.x - hx * 0.45, y2: p.y, w: hy * 1.5 }

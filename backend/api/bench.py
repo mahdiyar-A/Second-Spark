@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from backend.engine.model import OL, BoardModel, board_ids, show
-from backend.engine.planner import plan, say
+from backend.engine.planner import say
 from backend.engine.spots import Spot, finite, judge, note, spots
 from backend.engine.update import Case, Clue
 from backend.store import library
@@ -115,7 +115,7 @@ def check(board_id: str, taken: Readings) -> dict:
     case = Case(tuple(s for s in taken.symptoms if s in model.symptoms), tuple(clues))
     raw = [{"id": f"r{i}", "label": c.test_id, "display": "", "test_id": c.test_id} for i, c in enumerate(clues)]
     ranked = views.suspects(pred, case, raw) if clues or case.symptoms else []
-    step = next(iter(plan(pred, case)), None)
+    step = views.next_step(pred, case)
     off = sum(r["state"] != "ok" for r in rows)
     return {
         "rows": rows, "off": off, "headline": _headline(len(rows), off),
@@ -131,4 +131,6 @@ def _headline(count: int, off: int) -> str:
         return "No readings yet. Tap a spot on the board and type what your meter shows."
     if not off:
         return f"{count} {'reading matches' if count == 1 else 'readings match'} a healthy board so far."
-    return f"{off} of {count} {'reading is' if count == 1 else 'readings are'} not what a healthy board shows."
+    if count == 1:
+        return "This reading is not what a healthy board shows."
+    return f"{off} of {count} readings {'is' if off == 1 else 'are'} not what a healthy board shows."

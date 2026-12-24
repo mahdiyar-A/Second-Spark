@@ -99,7 +99,15 @@ class Circuit:
             if now == states:
                 return self._solution(volts, states)
             states = now
-        # The quick method went round in a circle, so try every combination. There are only a few.
+        # The quick method went round in a circle. Change one state at a time, which nearly always settles.
+        for _ in range(20 * len(states)):
+            volts = self._linear(index, base, states)
+            now = self._states(volts)
+            if now == states:
+                return self._solution(volts, states)
+            i = next(i for i, (a, b) in enumerate(zip(states, now, strict=True)) if a != b)
+            states = (*states[:i], now[i], *states[i + 1 :])
+        # Last, try every combination.
         choices = [("on", "drop", "limit", "off") if s.vin else ("on", "limit") for s in self.sources]
         for states in itertools.product(*choices, *[("off", "on")] * len(self.leds)):
             volts = self._linear(index, base, states)

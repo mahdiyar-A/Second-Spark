@@ -50,6 +50,11 @@ _WISHES = (
     (r"ethernet|network\s+(?:port|socket)", ("network socket",), "a network socket"),
     (r"flash\s+(?:chip|memory)", ("flash memory",), "a flash memory"),
     (r"\bfuse", ("fuse",), "a fuse"),
+    (
+        r"\b(?:laptop|phone|tablet|tv|television|console|printer|microwave|toaster|fridge)s?\b",
+        ("\1",),
+        "a laptop, phone or appliance",
+    ),
     (r"slide\s+switch", ("slide switch",), "a slide switch"),
 )
 _WISHES = tuple((re.compile(p, re.I), means, said) for p, means, said in _WISHES)
@@ -97,7 +102,10 @@ def _nice(word: str) -> str:
 
 def search(text: str, cards: list[dict]) -> tuple[list[_Hit], list[str]]:
     """The cards that match, best first, and the wishes that no board on the shelf meets."""
-    clean, hits = " ".join(fold(text).text.split()), [_Hit(c) for c in cards]
+    clean, hits = (
+        re.sub(r"\b(?:blue|black) pill\b", "STM32F103", " ".join(fold(text).text.split()), flags=re.I),
+        [_Hit(c) for c in cards],
+    )
     missing: list[str] = []
     strong = 0
 
@@ -123,7 +131,13 @@ def search(text: str, cards: list[dict]) -> tuple[list[_Hit], list[str]]:
     for pattern, means, said in _WISHES:
         if m := pattern.search(clean):
             used.append(m.span())
-            wish(lambda c, means=means: next((w for w in _words(c) if any(x in w for x in means)), ""), said, m.start())
+            wish(
+                lambda c, means=means, pattern=pattern: next(
+                    (w for w in _words(c) if any(x in w for x in means)), c["name"] if pattern.search(c["name"]) else ""
+                ),
+                said,
+                m.start(),
+            )
     if m := _BUTTONS.search(clean):
         n = {"one": "1", "two": "2", "three": "3", "four": "4"}.get((m[1] or "").lower(), m[1] or "")
         used.append(m.span())
@@ -182,6 +196,11 @@ def search(text: str, cards: list[dict]) -> tuple[list[_Hit], list[str]]:
         strong += 1
     order = sorted(cards, key=lambda c: c["width"] * c["height"])
     middle = order[len(order) // 2]["width"] * order[len(order) // 2]["height"] if order else 0
+    said_words = set(re.findall(r"[a-z0-9]+", clean.lower())) - {"board", "a", "the", "my", "an"}
+    for h in hits:  # the name somebody uses for a board says more than any fact about it
+        own = set(re.findall(r"[a-z0-9]+", h.card["name"].lower()))
+        if h.why and (shared := said_words & own):
+            h.weight += 1.5 * len(shared) + 2.0 * len(shared) / len(own) + (0.5 if h.card["checked"] == "hand" else 0)
     if (small := _SMALL.search(clean)) or _BIG.search(clean):
         for h in hits:
             area = h.card["width"] * h.card["height"]

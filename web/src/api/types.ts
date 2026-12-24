@@ -99,10 +99,19 @@ export interface Broken {
 export interface Feeder { ref: string; into: string; out: string; volts: number }
 export interface BoardPlan {
   ground: string; part: string; net: string; volts: number; regulators: Feeder[]; jobs: Record<string, string>; name: string
+  values?: Record<string, string>; labels?: Record<string, string>; healthy?: Record<string, [number, number | null]>; about?: Record<string, string>
+}
+/** A value on a board that is worth a second look. */
+export interface Doubt { kind: 'part' | 'net'; id: string; title: string; reason: string }
+/** What somebody can see on a board they have no file for. Line 0 is the input, 1 the first regulator. */
+export interface Seen {
+  name: string; plug: string; volts: number; fuse: boolean
+  regulators: { marking: string; into: number; out: number }[]; chips: { name: string; line: number }[]; lights: { name: string; line: number }[]
 }
 export interface Pack { board: Record<string, unknown>; plan: BoardPlan }
-export interface BoardRead extends Pack { view: BoardView; notes: string[]; source: string; chips: string[] }
-export interface OwnBoard { pack: Pack; view: BoardView; card: BoardCard }
+export interface BoardRead extends Pack { view: BoardView; notes: string[]; source: string; chips: string[]; kind?: string; doubts?: Doubt[] }
+/** `first` is the plan before the person corrected anything, so that every correction can be undone. */
+export interface OwnBoard { pack: Pack; view: BoardView; card: BoardCard; first?: BoardPlan }
 export interface BoardBuilt extends OwnBoard { suspects: number; tests: number }
 
 /* Two boards side by side. null is OL. */
@@ -159,5 +168,24 @@ export interface Question { question: string; history?: Asked[]; readings?: Take
 export interface Answer {
   text: string; source: string; cites: Cite[]; steps: string[]; follow: string[]
   blocked: Coach['blocked']
+}
+/* Mending one part. Texts carry [1] marks that point into `cites`. */
+export type ToolId = 'iron' | 'hot_air' | 'tweezers' | 'braid' | 'multimeter' | 'bench_supply'
+export interface MendAsk {
+  part: string; mode?: string; readings?: Taken[]; symptoms?: string[]; tools?: (ToolId | 'none')[]; done?: string[]; again?: Taken[]; stuck?: string; case?: string; words?: boolean
+}
+export interface MendStep { id: string; text: string; detail: string; points: TestPoint[]; caution: string; needs: ToolId[]; missing: ToolId[]; then: string }
+export interface MendAfter {
+  id: string; type: Test['type']; label: string; how: string; powered: boolean; unit: string; net: string | null; part: string | null; points: TestPoint[]; healthy: string; why: string; was: string
+}
+export interface MendPlan {
+  part: string; mode: string; way: string; title: string; why: string; sure: { word: string; percent: number }
+  before: { text: string; spot: string | null; points: TestPoint[] }
+  order: { value: string; package: string; rating: string; polarity: string; swaps: string[]; text: string; note: string }
+  steps: MendStep[]; after: MendAfter[]; if_not: { text: string; parts: { part: string; p: number }[] }
+  power_off: string; lacking: { text: string; tools: ToolId[] } | null
+  now: { text: string; step: string | null; state: 'go' | 'good' | 'bad' }
+  help: { text: string; kind: string; points: TestPoint[] } | null
+  blocked: Coach['blocked']; cites: Cite[]; source: string
 }
 export interface Notes { notes: { text: string; cites: Cite[] }[]; source: string }

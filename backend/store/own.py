@@ -15,9 +15,11 @@ from dataclasses import asdict
 from pydantic import TypeAdapter, ValidationError
 
 from backend.board.parse import Board, BoardError
-from backend.engine.draft import BoardPlan, describe
+from backend.engine.corrections import check_spots, corrected
+from backend.engine.draft import BoardPlan, check_plan, describe
 from backend.engine.hypotheses import Predictions
 from backend.engine.model import BoardModel
+from backend.engine.spots import spots
 
 PREFIX = "own-"
 KEEP = 24
@@ -43,8 +45,13 @@ class OwnBoards:
         if found := self.find(board_id):
             return found
         facts, faults = describe(board, plan)
+        board = corrected(board, plan)
         board = _board.validate_python({**asdict(board), "id": board_id, "name": facts["name"]})
-        pred = Predictions(BoardModel(board, facts, faults))
+        model = BoardModel(board, facts, faults)
+        if plan.healthy:
+            check_spots(plan, spots(model))
+        pred = Predictions(model)
+        pred.plan = plan
         _ = pred.outcomes
         with self._lock:
             self._kept[board_id] = pred
@@ -55,7 +62,9 @@ class OwnBoards:
 
 def fingerprint(board: Board, plan: BoardPlan) -> str:
     """From the checked values, not the sent text: a browser writes 5.0 as 5, and both are the same board."""
-    text = json.dumps([asdict(board), asdict(plan)], sort_keys=True, separators=(",", ":"))
+    # Boards kept before corrections existed must keep their names, so an empty correction leaves no trace.
+    said = {k: v for k, v in asdict(plan).items() if v or k not in ("values", "labels", "healthy", "about")}
+    text = json.dumps([asdict(board), said], sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(text.encode()).hexdigest()[:20]
 
 
@@ -63,7 +72,7 @@ def read_pack(pack: dict) -> tuple[Board, BoardPlan]:
     try:
         board, plan = _board.validate_python(pack["board"]), _plan.validate_python(pack["plan"])
     except (ValidationError, KeyError, TypeError) as err:
-        raise BoardError("This board pack is damaged. Read the KiCad file again.") from err
+        raise BoardError("This board pack is damaged. Read the design file again.") from err
     sizes = [
         board.width,
         board.height,
@@ -71,6 +80,7 @@ def read_pack(pack: dict) -> tuple[Board, BoardPlan]:
     ]
     if len(board.tracks) > MOST_TRACKS or not all(math.isfinite(v) and abs(v) < 5000 for v in sizes):
         raise BoardError("This board is too large for the bench.")
+    check_plan(board, plan)
     return board, plan
 
 

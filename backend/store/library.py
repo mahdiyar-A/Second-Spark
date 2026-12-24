@@ -44,12 +44,17 @@ def open_board(board_id: str) -> BoardModel:
     """The caller checks `has` first, so an id never becomes a path by itself."""
     if not has(board_id):
         raise KeyError(board_id)
-    return model_from(json.loads((LIBRARY / f"{board_id.removeprefix(PREFIX)}.json").read_text("utf-8")), board_id)
+    return model_from(kept(board_id), board_id)
 
 
-def model_from(kept: dict, board_id: str) -> BoardModel:
-    board, plan = read_pack(kept)
-    about = kept["about"]
+def kept(board_id: str) -> dict:
+    """The file of a board that `has` knows."""
+    return json.loads((LIBRARY / f"{board_id.removeprefix(PREFIX)}.json").read_text("utf-8"))
+
+
+def model_from(file: dict, board_id: str) -> BoardModel:
+    board, plan = read_pack(file)
+    about = file["about"]
     facts, faults = describe(board, plan)
     facts |= {
         "name": about["name"], "blurb": about["blurb"], "mask": about["mask"],

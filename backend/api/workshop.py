@@ -10,10 +10,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, StringConstraints
 
 from backend.ai import partner as ai
-from backend.board.parse import Board, BoardError, parse_board
-from backend.engine import draft, repair, safety, sandbox, sidebyside
+from backend.board import by_hand, formats
+from backend.board.parse import Board, BoardError
+from backend.engine import corrections, draft, repair, safety, sandbox, sidebyside
 from backend.engine.model import OL, BoardModel
-from backend.store.own import plain
+from backend.store import library
+from backend.store.own import PREFIX, plain
 
 from . import views
 
@@ -163,6 +165,7 @@ class BoardFile(BaseModel):
     file: Annotated[str, StringConstraints(min_length=20, max_length=6_000_000)]
     name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] = ""
     ask_ai: bool = False
+    filename: Annotated[str, StringConstraints(max_length=200)] = ""
 
 
 class Pack(BaseModel):
@@ -178,9 +181,9 @@ def _sketch(board: Board, plan: draft.BoardPlan) -> dict:
 
 @workshop.post("/boards/read")
 def read_board(sent: BoardFile) -> dict:
-    """Read a KiCad file and guess how the board is powered. The person checks the guess before it is used."""
+    """Read a design file and guess how the board is powered. The person checks the guess before it is used."""
     try:
-        board = parse_board(sent.file, "own", sent.name or "Your board")
+        board = formats.read(sent.file, sent.filename, "own", sent.name or "Your board")
         plan = draft.suggest(board, sent.name or "Your board")
         helped = _ask_ai(board, plan) if sent.ask_ai else None
         plan, source = helped or (plan, "rule-based")
@@ -188,7 +191,13 @@ def read_board(sent: BoardFile) -> dict:
     except BoardError as err:
         raise HTTPException(422, str(err)) from err
     return {"board": plain(board), "plan": plain(plan), "view": view, "notes": list(board.warnings), "source": source,
+            "kind": formats.sniff(sent.file), "doubts": _doubts(board, plan),
             "chips": [r for r in board.parts if draft.may_regulate(board, r)]}  # fmt: skip
+
+
+def _doubts(board: Board, plan: draft.BoardPlan) -> list[dict]:
+    facts = draft.sketch(board, plan)
+    return corrections.doubts(BoardModel(board, facts, {"faults": {}}), plan)
 
 
 def _ask_ai(board: Board, plan: draft.BoardPlan) -> tuple[draft.BoardPlan, str] | None:
@@ -229,6 +238,82 @@ def build_board(sent: Pack) -> dict:
         raise HTTPException(422, str(err)) from err
     return {"pack": pack, "view": views.board_view(pred.model), "card": views.board_summary(pred.model),
             "suspects": len(pred.parts), "tests": len(pred.model.tests)}  # fmt: skip
+
+
+@workshop.get("/boards/{board_id}/pack")
+def pack_of(board_id: str) -> dict:
+    """A library board as a pack, so that somebody can keep a corrected copy of it."""
+    from . import routes
+
+    routes.known(board_id)
+    if board_id.startswith(PREFIX):
+        raise HTTPException(409, "This board is your own already. Your browser has it.")
+    if not library.has(board_id):
+        raise HTTPException(409, "The healthy values of this board were checked by hand, and a copy would lose that. "
+                            "If yours differs, stick a note on the part instead.")  # fmt: skip
+    kept = library.kept(board_id)
+    about = kept["about"]
+    plan = kept["plan"] | {"name": about["name"], "about": {
+        "how": "copy", **{k: str(about.get(k) or "")[:400] for k in ("maker", "url", "licence", "blurb", "mask")}}}
+    return {"board": kept["board"], "plan": plan}
+
+
+@workshop.post("/boards/{board_id}/doubts")
+def doubts(board_id: str) -> list[dict]:
+    """Values on this board that are worth a second look, and why."""
+    from . import routes
+
+    pred = routes.board(board_id)
+    return corrections.doubts(pred.model, getattr(pred, "plan", None))
+
+
+# ---- no file: write down what can be seen
+
+
+Word = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40, pattern=r"^[^\x00-\x1f<>]*$")
+]
+Volts = Annotated[float, Field(ge=0.6, le=24, allow_inf_nan=False)]
+
+
+class SeenMaker(BaseModel):
+    marking: Word
+    into: Volts
+    out: Volts
+
+
+class SeenUser(BaseModel):
+    name: Word
+    line: int = Field(ge=0, le=4)
+
+
+class SeenBoard(BaseModel):
+    name: Word
+    plug: Word
+    volts: Annotated[float, Field(ge=1, le=24, allow_inf_nan=False)]
+    fuse: bool = False
+    regulators: list[SeenMaker] = Field(default=[], max_length=4)
+    chips: list[SeenUser] = Field(default=[], max_length=8)
+    lights: list[SeenUser] = Field(default=[], max_length=4)
+
+
+@workshop.post("/boards/sketch")
+def sketch_board(seen: SeenBoard) -> dict:
+    """A simple board from what somebody can see. Every guess in it is marked as one."""
+    if any(u.line > len(seen.regulators) for u in seen.chips + seen.lights):
+        raise HTTPException(422, "A chip or a light is on a line that is not in the list.")
+    try:
+        drawn = by_hand.draw(by_hand.Seen(
+            seen.name, seen.plug, seen.volts, seen.fuse,
+            tuple(by_hand.Maker(m.marking, m.into, m.out) for m in seen.regulators),
+            tuple(by_hand.User(u.name, u.line) for u in seen.chips),
+            tuple(by_hand.User(u.name, u.line) for u in seen.lights),
+        ))  # fmt: skip
+        plan = draft.BoardPlan("GND", "J1", "INPUT", seen.volts, tuple(draft.Regulator(*f) for f in drawn.feeds),
+                               drawn.jobs, seen.name, labels=drawn.labels, about={"how": "sketch"})  # fmt: skip
+    except BoardError as err:
+        raise HTTPException(422, str(err)) from err
+    return build_board(Pack(board=plain(drawn.board), plan=plain(plan)))
 
 
 # ---- compare with a working board

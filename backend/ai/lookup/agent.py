@@ -176,6 +176,10 @@ class Checker:
         for pattern, why, always in _UNSAFE:
             if (m := pattern.search(plain)) and (always or not _NOT.search(plain[: m.end()])):
                 out.append(why)
+        if re.search(
+            r"\b(?:evidence|information)\b[^.]*\b(?:not|no)\b|\bnot\s+(?:specified|given|stated)\b", plain, re.I
+        ):
+            out.append("The worked out answer does cover this. Say what it says.")
         if over := self._too_much(plain):
             out.append(over)
         if not web and (off := self._misplaced(plain, rows)):
@@ -185,15 +189,58 @@ class Checker:
     def _too_much(self, plain: str) -> str:
         """Advice to put more volts on a line than it is made for."""
         text = fold(plain).text
-        if _NOT.search(text) or not (
-            m := re.search(r"\b(?:connect|feed|apply|put|give|supply|power|inject|use)\b", text, re.I)
-        ):
+        if _NOT.search(text):
             return ""
-        nets = [n for n in _nets(text[m.end() :], self.desk, [])[0] if self.desk.volts(n)]
-        said = [q.value for q in quantities(text) if q.unit == "V" and q.start >= m.end()]
-        low = min((self.desk.volts(n) for n in nets), default=0)
-        if low and said and max(said) > 1.12 * low and re.search(r"\b(?:to|on|onto|into|at)\b", text[m.end() :]):
-            return f"It puts {max(said):g} V on a line that is made for {low:.1f} V."
+        for q in quantities(text):
+            # An order such as "feed 5 V to the 3.3 V rail". "All power rails, the 5 V and 3.3 V, drop to 0 V" is none.
+            verb = re.search(
+                r"\b(?:connect|feed|apply|put|give|supply|inject|use)\b(?:[^.;:]|\.(?=\d)){0,30}$",
+                text[: q.start],
+                re.I,
+            )
+            place = re.match(
+                r"(?:[^.;:]|\.(?=\d)){0,25}?\b(?:to|on|onto|into|at)\b((?:[^.;:,]|\.(?=\d)){0,40})", text[q.end :], re.I
+            )
+            if q.unit != "V" or not verb or not place:
+                continue
+            low = min((v for n in _nets(place[1], self.desk, [])[0] if (v := self.desk.volts(n))), default=0)
+            if low and q.value > 1.12 * low:
+                return f"It puts {q.value:g} V on a line that is made for {low:.1f} V."
+        return ""
+
+    def remark(self, sentence: str, rows: dict[int, Fact]) -> str:
+        """Take off marks that point at something the sentence does not speak of, so the right one can be found."""
+        refs = _refs(NUMBERED.sub("", sentence), self.desk)[0]
+        if not refs:
+            return sentence
+
+        def keep(m: re.Match) -> str:
+            good = [n for n in re.findall(r"\d+", m[1]) if int(n) in rows and (
+                rows[int(n)].kind in ("web", "board", "reading") or any(
+                    r in rows[int(n)].parts or re.search(rf"\b{re.escape(r)}\b", rows[int(n)].text) for r in refs))]  # fmt: skip
+            return f" [{', '.join(good)}]" if good else ""
+
+        return NUMBERED.sub(keep, sentence)
+
+    def contradicts(self, text: str, draft: str) -> str:
+        """A yes where the worked out answer is no, or the other way round."""
+        said, right = (re.match(r"\W*(yes|no)\b", t, re.I) for t in (text, draft))
+        if said and right and said[1].lower() != right[1].lower():
+            return f"The worked out answer is {right[1].lower()}, and this says {said[1].lower()}."
+        return ""
+
+    def repeats(self, sentence: str) -> str:
+        """Sending somebody to measure what they have just told us."""
+        plain = NUMBERED.sub("", sentence)
+        if not self.look.readings or not re.match(r"\W*(?:first,?\s+)?(?:check|measure|verify|test)\b", plain, re.I):
+            return ""
+        nets = _nets(plain, self.desk, [])[0]
+        nets += [
+            self.desk.regs[r]["out"] for r in _refs(plain, self.desk)[0] if r in self.desk.regs and "output" in plain
+        ]
+        volts = not re.search(r"\bohms?\b|\bresistance\b|\bshort", plain, re.I)
+        if nets and volts and all(f"V:{n}" in self.look.readings for n in nets):
+            return "They have already measured that. Say what the readings mean and what to do next."
         return ""
 
     def _true_here(self, plain: str) -> list[str]:
@@ -307,13 +354,30 @@ def speak(
             messages = prompts.more(messages, str(reply.data)[:800], said, web, turn == ROUNDS - 2)
             continue
         source = reply.source
-        pieces = [checker.support(s, rows) for s in sentences(text)]
+        pieces = [checker.support(checker.remark(s, rows), rows) for s in sentences(text)]
         found = [(s, checker.problems(s, {**rows, 0: direct})) for s in pieces]
+        if found and (against := checker.contradicts(text, direct.text)):
+            found = [(s, [against, *rs]) for s, rs in found]
         reasons = list(dict.fromkeys(r for _, rs in found for r in rs))
         good = " ".join(s for s, rs in found if not rs)
         whole = _marked(good, rows)
+        if not reasons and not MARK.search(whole) and (first := next(iter(NUMBERED.finditer(lead)), None)):
+            # The worked out answer says the same with the same numbers, so its source stands for this one too.
+            have = [(q.unit, q.value) for q in quantities(fold(lead).text)]
+            named = quantities(fold(good).text) or _refs(good, look.desk)[0]
+            if named and all(any(q.unit == u and close(q, v) for u, v in have) for q in quantities(fold(good).text)):
+                good = f"{good.rstrip(' .')} {first[0].strip()}."
+                whole = _marked(good, rows)
         if not text:
             reasons = ["The AI sent nothing to read."]
+        elif (
+            not reasons
+            and look.asked.kind in _SUPPOSED | {"off", "next"}
+            and len(text.split()) < 14 < 30 < len(direct.text.split())
+        ):
+            reasons = ["It says too little. Give the reason and the next thing to do as well."]
+        elif not reasons and (again := checker.repeats(pieces[0])):
+            reasons = [again]
         elif not reasons and not MARK.search(whole):
             reasons = ["It points at no evidence, so nobody can check it."]
         elif not reasons and len(text.split()) > MOST_WORDS:

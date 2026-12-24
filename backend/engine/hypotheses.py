@@ -8,6 +8,7 @@ from functools import cached_property
 
 import numpy as np
 
+from .corrections import to_circuit
 from .model import OL, BoardModel, Fault, Test, Value
 
 UNKNOWN_PRIOR = 0.05
@@ -105,6 +106,12 @@ class Predictions:
 
     def likelihood(self, test: Test, reading: Value) -> np.ndarray:
         """P(reading | hypothesis), one per hypothesis, with "something else" last."""
+        ends, healthy = self.model.facts.get("healthy", {}).get(test.id), self.healthy[test.id]
+        if ends and not isinstance(reading, str) and not isinstance(healthy, str):
+            reading = to_circuit(healthy, *ends, reading)
+        return self._likelihood(test, reading)
+
+    def _likelihood(self, test: Test, reading: Value) -> np.ndarray:
         each = density(test, reading, self.table[test.id], self.sigma.get(test.id, OHM_SIGMA), self.loose)
         known = np.bincount(self.owner, each * self.share)
         # Something else is wrong: most tests look healthy, but anything could happen.
@@ -125,7 +132,7 @@ class Predictions:
             for value in self.table[test.id]:
                 key = value if isinstance(value, str) or math.isinf(value) else float(f"{value:.2g}")
                 which.append(distinct.setdefault(key, len(distinct)))
-            matrix = np.array([self.likelihood(test, value) for value in distinct])
+            matrix = np.array([self._likelihood(test, value) for value in distinct])
             found[test.id] = (matrix, np.array(which))
         return found
 

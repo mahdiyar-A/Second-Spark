@@ -58,7 +58,7 @@ def board_view(model: BoardModel) -> dict:
 
 
 def word(p: float, clues: int) -> str:
-    if p >= 0.9:
+    if p >= 0.9 and clues > 1:  # one reading never makes it certain
         return "almost certain"
     if p >= 0.5:
         return "likely"
@@ -162,6 +162,18 @@ def clue_views(pred: Predictions, case: Case, raw: list[dict]) -> list[dict]:
     return views
 
 
+def shorted(pred: Predictions, case: Case) -> bool:
+    """Whether a supply line reads almost joined to ground, so that the board must stay off."""
+    rails = {f"R:{n}" for n in pred.model.facts["power"]}
+    return any(c.test_id in rails and not isinstance(c.value, str) and c.value < 10 for c in case.clues)
+
+
+def next_step(pred: Predictions, case: Case) -> Plan | None:
+    """The best test to do now. With a short on a supply line, only one that leaves the power off."""
+    off = shorted(pred, case)
+    return next((x for x in plan(pred, case) if not (off and x.test.powered)), None)
+
+
 def case_view(pred: Predictions, case: Case, row: dict, warnings: Iterable[str] = ()) -> dict:
     model, body = pred.model, row["body"]
     closed = row["closed_at"] is not None
@@ -169,6 +181,9 @@ def case_view(pred: Predictions, case: Case, row: dict, warnings: Iterable[str] 
     plans = plan(pred, case)
     result = decide(pred, case, plans)
     worth = [x for x in plans if x.gain >= 0.01 or x.confirms] or plans
+    if shorted(pred, case):  # no power until the short is found, except a heat check with the current held low
+        rest = [x for x in plans if x not in worth]
+        worth = [x for x in [*worth, *rest] if not x.test.powered or x.test.type == "heat"]
     return {
         "id": row["id"], "number": f"SS-{body.get('as', row['number']):04d}", "board": model.id, "mode": row["mode"],
         "simulated": row["mode"] == "practice", "opened_at": row["opened_at"], "closed_at": row["closed_at"],
@@ -182,7 +197,9 @@ def case_view(pred: Predictions, case: Case, row: dict, warnings: Iterable[str] 
             "label": model.fault_label(result.part, result.mode) if result.part else "",
             "p": _r(result.p, 4), "reason": result.reason, "remaining": list(result.remaining),
         },
-        "safety": {"confirmed": body["safe"], "warnings": list(warnings) or safety.warnings(body.get("text", ""))},
+        "safety": {"confirmed": body["safe"], "warnings": [
+            *([safety.KEEP_OFF] if shorted(pred, case) else []),
+            *(list(warnings) or safety.warnings(body.get("text", "")))]},
         "outcome": body.get("outcome"), "fix": fix_view(pred, body), "planted": bool(body.get("planted")),
     }  # fmt: skip
 

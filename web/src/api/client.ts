@@ -1,7 +1,8 @@
 import { inUse, packOf } from './packs'
 import type {
-  Answer, BoardBuilt, BoardCard, BoardRead, BoardView, Breakable, Broken, CaseView, Challenge, ClosedCase, Coach, Compared,
+  Answer, MendAsk, MendPlan, BoardBuilt, BoardCard, BoardRead, BoardView, Breakable, Broken, CaseView, Challenge, ClosedCase, Coach, Compared,
   Checked, Debrief, Found, Interview, NewCase, Notes, Pack, Pair, Parsed, Question, Reading, ShelfBoard, Spot, Taken, Theory, Value,
+  Doubt, Seen,
 } from './types'
 
 /** `status` 0 means the server could not be reached at all. */
@@ -41,7 +42,7 @@ async function call<T>(method: string, path: string, body?: Record<string, unkno
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 428) throw error
       const pack = await packOf(/own-\w+/.exec(`${path} ${String(body?.board ?? '')}`)?.[0] ?? inUse())
-      if (!pack) throw new ApiError(404, 'This case is about a board that only its owner has. Ask them for the KiCad file.')
+      if (!pack) throw new ApiError(404, 'This case is about a board that only its owner has. Ask them for its design file.')
       if (method !== 'GET') return send<T>(method, path, { ...body, own_board: pack }, true)
       if (!left) throw error
       await send('POST', '/boards/build', pack)
@@ -75,7 +76,10 @@ export const api = {
   plant: (board: string, part: string, mode: string, complaint = '') => call<{ code: string }>('POST', '/plants', { board, part, mode, complaint }),
   openPlant: (code: string) => call<CaseView>('POST', `/plants/${seg(code)}/open`),
 
-  readBoard: (file: string, name: string, ask_ai: boolean) => call<BoardRead>('POST', '/boards/read', { file, name, ask_ai }),
+  readBoard: (file: string, name: string, ask_ai: boolean, filename = '') => call<BoardRead>('POST', '/boards/read', { file, name, ask_ai, filename }),
+  sketchBoard: (seen: Seen) => call<BoardBuilt>('POST', '/boards/sketch', { ...seen }),
+  pack: (board: string) => call<Pack>('GET', `/boards/${seg(board)}/pack`),
+  doubts: (board: string) => call<Doubt[]>('POST', `/boards/${seg(board)}/doubts`, {}),
   buildBoard: (pack: Pack) => call<BoardBuilt>('POST', '/boards/build', { ...pack }),
   compare: (points: Pair[]) => call<Compared>('POST', '/compare', { points }),
 
@@ -84,6 +88,7 @@ export const api = {
   spots: (board: string) => call<Spot[]>('GET', `/boards/${seg(board)}/spots`),
   check: (board: string, readings: Taken[], symptoms: string[] = []) => call<Checked>('POST', `/boards/${seg(board)}/check`, { readings, symptoms }),
   askBoard: (board: string, question: Question) => call<Answer>('POST', `/boards/${seg(board)}/ask`, { ...question }),
+  mend: (board: string, ask: MendAsk) => call<MendPlan>('POST', `/boards/${seg(board)}/mend`, { ...ask }),
   notes: (board: string, readings: Taken[] = []) => call<Notes>('POST', `/boards/${seg(board)}/notes`, { readings }),
 
   interview: (id: string, text: string) => call<Interview>('POST', `/cases/${seg(id)}/interview`, { text }),

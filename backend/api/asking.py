@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import time
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, StringConstraints
 
+from backend.ai import mend as mending
 from backend.ai.lookup import answer as answering
+from backend.ai.lookup.board import desk_of
 from backend.ai.lookup.find import find
 from backend.ai.lookup.notes import notes_for
 from backend.engine.model import OL
+from backend.engine.update import Case
 from backend.store.library import words_of
 
 from . import bench
@@ -33,6 +36,21 @@ class Question(BaseModel):
     part: str | None = Field(default=None, max_length=40)
     net: str | None = Field(default=None, max_length=120)
     outside: bool = True
+
+
+class Broken(BaseModel):
+    """One part to mend. `tools` left out means nobody has said; `again` are the readings after the repair."""
+
+    part: str = Field(max_length=40)
+    mode: str = Field(default="", max_length=20)
+    readings: list[Taken] = Field(default=[], max_length=80)
+    symptoms: list[str] = Field(default=[], max_length=10)
+    tools: list[Literal["iron", "hot_air", "tweezers", "braid", "multimeter", "bench_supply", "none"]] | None = None
+    done: list[Annotated[str, StringConstraints(max_length=20)]] = Field(default=[], max_length=20)
+    again: list[Taken] = Field(default=[], max_length=20)
+    stuck: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
+    case: str | None = Field(default=None, max_length=20_000)  # without a database the id holds the case
+    words: bool = True  # False gives the worked out plan at once, without waiting for a model
 
 
 class SoFar(BaseModel):
@@ -62,6 +80,34 @@ def ask_board(board_id: str, said: Question) -> dict:
         pred, routes.geometry(board_id), said.question, lambda held, seen: _check(board_id, held, seen),
         history=[(h.q, h.a) for h in said.history if h.q][-6:], readings=_held(said.readings), symptoms=symptoms,
         part=said.part, net=said.net, web=said.outside,
+    )  # fmt: skip
+
+
+@asking.post("/boards/{board_id}/mend")
+def mend_part(board_id: str, said: Broken) -> dict:
+    """The whole repair of one part, from what to order to the readings that prove it."""
+    from . import routes
+
+    pred = routes.board(board_id)
+    if said.part not in pred.model.board.parts:
+        raise HTTPException(422, "There is no such part on this board.")
+    readings, symptoms, mode, case = _held(said.readings), list(said.symptoms), said.mode, None
+    if said.case:
+        row = routes.fetch(routes.store(), said.case)
+        if row["body"].get("board") != board_id:
+            raise HTTPException(422, "That case is about another board.")
+        body = row["body"]
+        old = {c["test_id"]: OL if c["value"] is None else c["value"] for c in body["clues"]}
+        readings = {**{i: v for i, v in old.items() if isinstance(v, int | float)}, **readings}
+        symptoms = [*symptoms, *body["symptoms"]]
+        whole = routes.engine_case(body)  # looks, heat and lifted parts count as well, not only the numbers
+        case = Case(whole.symptoms, whole.clues, whole.hints)
+    known = desk_of(pred).spots
+    symptoms = [s for s in dict.fromkeys(symptoms) if s in pred.model.symptoms]
+    return mending.mend(
+        pred, routes.geometry(board_id), said.part, mode, {i: v for i, v in readings.items() if i in known}, symptoms,
+        said.tools, said.done, said.stuck, {i: v for i, v in _held(said.again).items() if i in known},
+        lambda held, seen: _check(board_id, held, seen), said.words, case,
     )  # fmt: skip
 
 

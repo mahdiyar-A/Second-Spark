@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from backend.board.graph import probe_point
 
+from .corrections import BY_YOU
 from .model import OL, BoardModel, Test, Value, exact
 
 FLOATS = 20e6  # ohms: above this nothing on the board holds the line
@@ -32,6 +33,12 @@ def spots(model: BoardModel) -> dict[str, Spot]:
     found: dict[str, Spot] = {}
 
     def keep(test: Test, value: float, net: str | None, part: str | None, sure: bool, listed: bool, points) -> None:
+        if ends := facts.get("healthy", {}).get(test.id):  # the person knows better
+            low, high = ends
+            test = replace(test, low=low, high=high, why=BY_YOU)
+            sure = True
+            if not test.is_healthy(value):
+                value = low if high is None else round((low + high) / 2, 4)
         found[test.id] = Spot(test, value, net, part, sure, tuple(points), listed)
 
     healthy, _ = model.examine()
@@ -61,7 +68,7 @@ def spots(model: BoardModel) -> dict[str, Spot]:
         spot = {"part": ref, "pad": pad.number, "net": net, "x": round(pad.x, 3), "y": round(pad.y, 3), "lead": "red"}
         at = [spot, *([low] if low else [])]
         held, volts = ohms.between(node), now.v(node)
-        chip = any(model.kinds[r] == "chip" for r, _ in pins) and net not in facts["power"]
+        chip = net not in facts["power"] and _driven(model, net)
         if f"V:{net}" not in found and held < FLOATS and net not in outside:
             slack = max(0.1, volts * 0.1)
             test = Test(f"V:{net}", "voltage", net, f"Voltage: {label}",
@@ -79,6 +86,15 @@ def spots(model: BoardModel) -> dict[str, Spot]:
                         "Worked out from the parts that join this line to ground")  # fmt: skip
             keep(test, OL if held > FLOATS else held, net, None, not chip, False, at)
     return found
+
+
+def _driven(model: BoardModel, net: str) -> bool:
+    """Whether a chip can move this line, straight or through one small part."""
+    fixed, seen = {model.ground, *model.facts["power"]}, {net}
+    for ref, _ in model.board.nets[net]:
+        if model.kinds[ref] in ("resistor", "led", "diode"):
+            seen |= {p.net for p in model.board.parts[ref].pads if p.net and p.net not in fixed}
+    return any(model.kinds[r] in ("chip", "regulator") for n in seen for r, _ in model.board.nets[n])
 
 
 def ground_point(model: BoardModel) -> dict | None:

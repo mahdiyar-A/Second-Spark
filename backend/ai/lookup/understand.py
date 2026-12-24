@@ -489,6 +489,20 @@ _READS = re.compile(
     r"\s*(?:only|just|about|around|like|at|me|a)?\s*$",
     re.I,
 )
+_WHICH = re.compile(
+    r"^\W*(?:and\s+|so\s+)?(?:which|where|what|(?:should|does|do|can))\b(?!.*\b(?:my|mine|reads?|shows?|got|measures?d?)\b)"
+    r"[^?]*\b(?:is|are|at|has|have|carries|gives?|gets?)\s+(?:the\s+)?\d",
+    re.I,
+)
+_THERE = re.compile(
+    r"\b(\d+(?:\.\d+)?)\s?v(?:olts?)?\b(?:\s+(?:rail|line|supply|input|side|from\s+usb))?\s+(?:is|are|looks?|seems?|reads?)\s+"
+    r"(?:there|present|ok|okay|fine|good|right|correct|healthy|normal)\b(?!\s*\?)",
+    re.I,
+)
+_CAP_AT = re.compile(
+    r"\bregulator(?:'?s)?\s+(?P<a>output|input|out|in)\b|\b(?P<b>output|input)\s+(?:side\s+)?of\s+the\s+regulator\b",
+    re.I,
+)
 _OPEN = re.compile(r"\bo\.?l\.?\b|\bopen\s+line\b|\bover\s?load\b|\binfinite\b", re.I)
 _NOTHING = re.compile(
     r"\b(?:reads?|shows?|get|is|has|gives)\s+(?:0|zero|nothing|no\s+voltage|dead)\b(?![.,]?\d)"
@@ -501,6 +515,8 @@ def _reading(
     text: str, desk: Desk, parts: list[str], nets: list[str], pins: list[tuple[str, str]]
 ) -> tuple[str, float] | None:
     found = None
+    if _WHICH.search(text):
+        return None  # "which pin is 5 V?" asks for a place, it does not report a reading
     for q in quantities(text):
         if q.unit not in ("V", "Ω") or q.glued:
             continue
@@ -542,6 +558,18 @@ def _reading(
                 ids += [f"V:{n}" for n in desk.nets(r) if n in desk.power][:1]
     spot = next((i for i in ids if i in desk.spots), None)
     return (spot, value) if spot else None
+
+
+def _caps_at(desk: Desk, into: bool) -> list[str]:
+    """The capacitors on one side of the regulator, the biggest first."""
+    from .board import farads
+
+    reg = next(iter(desk.regs.values()), None)
+    if not reg:
+        return []
+    net = reg["in" if into else "out"]
+    caps = [r for r in desk.on(net) if desk.kinds[r] == "capacitor" and desk.model.ground in desk.nets(r)]
+    return sorted(caps, key=lambda r: -(farads(desk.board.parts[r].value) or 0))[:4]
 
 
 def _pins(text: str, desk: Desk, parts: list[str]) -> list[tuple[str, str]]:
@@ -598,6 +626,13 @@ def understand(text: str, desk: Desk, part: str | None, net: str | None, history
     nets, spans = _nets(clean, desk, parts)
     offer = _offer(clean, desk, parts) if kind in ("swap", "replace") else ""
     group = ""
+    if (
+        not parts
+        and not unknown
+        and re.search(r"\bcap(?:acitor)?s?\b|\d\s?[un]F\b", clean)
+        and (m := _CAP_AT.search(clean))
+    ):
+        parts = _caps_at(desk, (m["a"] or m["b"]).lower().startswith("in"))
     if not parts and not unknown:
         rest = clean.replace(offer, " ") if offer else clean
         parts = _by_value(rest, desk)
@@ -660,6 +695,12 @@ def understand(text: str, desk: Desk, part: str | None, net: str | None, history
             said.readings[one[0]] = one[1]
     if not said.readings and (one := _reading(clean, desk, parts, nets, pins)):
         said.readings[one[0]] = one[1]
+    if said.readings and not re.search(r"\b(?:what\s+if|would|could)\b", clean, re.I):
+        for m in _THERE.finditer(clean):  # "but 5 V is there" is a good reading too
+            at = [n for n in desk.power if (v := desk.volts(n)) and abs(v - float(m[1])) < 0.08 * v]
+            at.sort(key=lambda n: (n != desk.supply["net"], -len(desk.board.nets[n])))
+            if at and f"V:{at[0]}" in desk.spots:
+                said.readings.setdefault(f"V:{at[0]}", round(desk.spots[f"V:{at[0]}"].value, 2))
     if said.readings and kind not in ("swap", "fail", "feed", "compare"):
         said.kind = "off"
     elif (

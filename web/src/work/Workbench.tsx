@@ -13,11 +13,15 @@ import { sound } from '../ui/sound'
 import { LiveLines, Signs, VoltFlags } from '../workshop/TinkerArt'
 import { TinkerHide } from '../workshop/TinkerHide'
 import { flagged, placeFlags } from '../workshop/tinkerLogic'
+import type { TestPoint } from '../api/types'
+import { PadLights } from '../repair/Guide'
 import { Follow, Notebook, Pad, Tips } from './Ask'
 import { Cards } from './Cards'
+import { Corrections } from './Correct'
 import { face, hasBack, ideas, litFor, litOf, mirror, nextSpot, redOf, sideOf, startOrder, unsafe, type Focus, type Side } from './logic'
 import { Flags, Readout, Rings, Searching, Stickers } from './Marks'
 import { Measure } from './Measure'
+import { MendPanel } from './MendPanel'
 import { Report } from './Report'
 import { Beads, StepsSheet } from './Steps'
 import { Tag } from './Tag'
@@ -43,6 +47,8 @@ export function Workbench({ board }: { board: BoardView }) {
   const [held, setHeld] = useState<string | null>(null) // half typed, so the next spot must not change under it
   const [close, setClose] = useState(false)
   const [over, setOver] = useState<'report' | 'steps' | 'hide' | null>(null)
+  const [mending, setMending] = useState<string | null>(null) // the part whose work card hangs over the notebook
+  const [mendAt, setMendAt] = useState<TestPoint[]>([])
   const [asking, setAsking] = useState<string | null>(null)
   const [problem, setProblem] = useState('')
   const [outside, setOutside] = useState(true)
@@ -61,7 +67,7 @@ export function Workbench({ board }: { board: BoardView }) {
   const spot = useMemo(() => spots.find((q) => q.id === (picked ?? held)) ?? nextSpot(order, board, work.readings, checked), [spots, picked, held, order, board, work.readings, checked])
   const red = spot && redOf(spot)
   const under = !!red && !findPad(view, { part: red.part, pad: red.pad })
-  const typing = mode === 'measure' && !focus
+  const typing = mode === 'measure' && !focus && !mending
 
   // The probes lie where the next reading is taken.
   useEffect(() => {
@@ -128,6 +134,18 @@ export function Workbench({ board }: { board: BoardView }) {
     setPage('changed')
     if (ref) { twin.mend(); pickBroken(ref) }
   }
+  const mend = (ref: string) => {
+    choose(null)
+    setMode('measure')
+    setMending(ref)
+    setTray('right')
+    const to = sideOf(board, ref)
+    if (to !== side) setSide(to)
+  }
+  const mendLit = useCallback((points: TestPoint[]) => {
+    setMendAt(points)
+    hold(points.length ? { parts: [...new Set(points.map((p) => p.part))], nets: [] } : null)
+  }, [])
   const backToMine = () => { setMode('measure'); setTray('left'); if (page === 'changed') setPage('ask') }
 
   const ask = async (q: string) => {
@@ -214,23 +232,27 @@ export function Workbench({ board }: { board: BoardView }) {
   const fromCards = useCallback((at: Focus) => choose(at, true), [choose])
 
   const left = mode === 'measure'
+  const card = left && mending !== null
   const tabs: { name: string; on: boolean; go: () => void }[] = [
     { name: 'Measure', on: tray === 'left' && left, go: backToMine },
     { name: 'What if', on: tray === 'left' && !left, go: () => whatIf(null) },
     ...(left ? [] : [{ name: 'Changes', on: tray === 'right' && page === 'changed', go: () => { setPage('changed'); setTray('right') } }]),
-    { name: 'Ask', on: tray === 'right' && page === 'ask', go: () => { setPage('ask'); setTray('right') } },
-    { name: 'Parts', on: tray === 'right' && page === 'cards', go: () => { setPage('cards'); setTray('right') } },
+    ...(mending !== null ? [{ name: 'Fix', on: tray === 'right' && card, go: () => { setMode('measure'); setTray('right') } }] : [
+      { name: 'Ask', on: tray === 'right' && page === 'ask', go: () => { setPage('ask'); setTray('right') } },
+      { name: 'Parts', on: tray === 'right' && page === 'cards', go: () => { setPage('cards'); setTray('right') } },
+    ]),
   ]
 
   return (
     <>
-      <main className={css.bench} inert={over === 'report' || over === 'hide'} data-tray={tray} data-tag={focus ? true : undefined}>
+      <main className={css.bench} inert={over === 'report' || over === 'hide'} data-tray={tray} data-tag={focus ? true : undefined} data-mend={(mending !== null && mode === 'measure' && tray === 'right') || undefined}>
         <h1 className="sr">{board.name} on the workbench</h1>
         {(!left || (spot?.powered && typing)) && <SupplyCable key={`cable ${side}`} board={view} live />}
         <BoardStage key={side} board={view} bare={bare} trace={{ onNet: (net) => (left ? choose(net ? { kind: 'net', id: net } : null) : hold(net ? { parts: [], nets: [net] } : null)) }}
           onPick={(part) => { sound.touch(); if (left) choose({ kind: 'part', id: part }); else pickBroken(part) }}
           chosen={left ? (focus?.kind === 'part' ? focus.id : null) : twin.part}
           under={<>{!left && show && <LiveLines board={view} nets={show.nets} broken={!!broken} />}{asking && <Searching board={view} />}</>}>
+          {left && mending && <PadLights points={mirror(board, side, mendAt)} scale={Math.max(0.55, Math.min(1.4, board.width / 60))} />}
           {!left && <Signs board={view} lit={twin.lit} hot={hot} points={mirror(board, side, twin.look?.points ?? [])} />}
         </BoardStage>
 
@@ -242,7 +264,7 @@ export function Workbench({ board }: { board: BoardView }) {
             </div>
             <div className={css.half}>
               {left ? <Measure board={board} bench={bench} spot={spot} first={!work.readings.length} picked={picked !== null} short={unsafe(spots, board, work.readings)} under={under} field={reading}
-                onKeep={keepReading} onTyping={setHeld} onSpot={toSpot} onFlip={flip} onClose={closer} close={close} onFocus={fromCards} onSearch={() => void search()} busy={busy} />
+                onKeep={keepReading} onTyping={setHeld} onSpot={toSpot} onFlip={flip} onClose={closer} close={close} onFocus={fromCards} onSearch={() => void search()} busy={busy} onMend={mend} mending={mending !== null} />
                 : <Break board={board} twin={twin} onPick={pickBroken} onHide={() => setOver('hide')} />}
             </div>
           </div>
@@ -250,6 +272,8 @@ export function Workbench({ board }: { board: BoardView }) {
           <div className={css.well} ref={well} />
 
           <div className={css.right}>
+            {left && mending && <MendPanel key={mending} board={board} bench={bench} part={mending} onFly={fly} onPoints={mendLit} onNext={mend} onClose={() => setMending(null)} />}
+            <div className={css.book} hidden={left && mending !== null}>
             <svg className={css.rings} viewBox="0 0 320 26" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
               {Array.from({ length: 16 }, (_, i) => <g key={i} transform={`translate(${14 + i * 19.500} 0)`}><circle cx="0" cy="19" r="4" fill="#26333b" /><path d="M-1.500 19C-6 4 6 -1 3 13" fill="none" stroke="#39464d" strokeWidth="3" /><path d="M-1.500 19C-6 4 6 -1 3 13" fill="none" stroke="#c3cbcd" strokeWidth="1.500" /></g>)}
             </svg>
@@ -271,12 +295,13 @@ export function Workbench({ board }: { board: BoardView }) {
                 )}
             </div>
             <Pad board={board} about={left ? focus : null} onLoose={() => choose(null)} busy={asking !== null} outside={outside} setOutside={setOutside} onAsk={(q) => void ask(q)} field={question} />
+            </div>
           </div>
 
           <div className={css.tabs} role="group" aria-label="Drawer">{tabs.map((t) => <button key={t.name} aria-pressed={t.on} onClick={t.go}>{t.name}</button>)}</div>
         </div>
 
-        <div className={css.plate}><b>{board.name}</b>{hasBack(board) && <button onClick={flip}>{side === 'front' ? 'Front' : 'Back'}<span>turn it over</span></button>}</div>
+        <div className={css.plate}><b>{board.name}</b>{hasBack(board) && <button onClick={flip}>{side === 'front' ? 'Front' : 'Back'}<span>turn it over</span></button>}<Corrections board={board} spots={spots} /></div>
         {left && typing && spot && <Rings board={board} view={view} side={side} spot={spot} />}
         {left && <Flags board={board} view={view} side={side} spots={spots} readings={work.readings} checked={checked} onSpot={toSpot} />}
         {left && <Stickers view={view} notes={work.notes} onPick={(part) => choose({ kind: 'part', id: part })} />}
@@ -287,7 +312,7 @@ export function Workbench({ board }: { board: BoardView }) {
           <Beads bench={bench} open={over === 'steps'} onOpen={() => setOver(over === 'steps' ? null : 'steps')} />
           <button className={css.print} onClick={() => setOver('report')}>Print the report</button>
         </div>
-        {left && focus && <Tag board={board} view={view} bench={bench} at={focus} dock={dock} onFocus={choose} onSpot={toSpot} onBreak={whatIf}
+        {left && focus && <Tag board={board} view={view} bench={bench} at={focus} dock={dock} onFocus={choose} onSpot={toSpot} onBreak={whatIf} onMend={mend}
           onAsk={() => { setPage('ask'); setTray('right'); if (innerWidth <= 960) setTimeout(() => question.current?.focus(), 50); else question.current?.focus() }} />}
         {over === 'steps' && <StepsSheet bench={bench} onClose={() => setOver(null)} />}
       </main>

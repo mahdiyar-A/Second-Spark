@@ -7,6 +7,7 @@ from collections import OrderedDict
 from collections.abc import Callable
 
 from backend.ai import partner
+from backend.ai.text import quantities
 from backend.board.graph import probe_point
 from backend.engine import safety
 from backend.engine.draft import ohms_of, volts_of
@@ -2022,6 +2023,24 @@ _BY_KIND: dict[str, Callable[[Look], str]] = {
 OFF_TOPIC = "That is not something this board can answer. Ask about one of its parts, a line, a reading or a fault."
 
 
+def _which_pin(look: Look) -> str:
+    """Which pins of a part carry the line that was asked for."""
+    desk, asked, ref = look.desk, look.asked, look.asked.parts[0]
+    own = desk.nets(ref)
+    nets = [n for n in asked.nets if n in own]
+    if not nets:
+        volts = [q.value for q in quantities(asked.text) if q.unit == "V"]
+        nets = [n for n in own for v in volts[:1] if (has := desk.volts(n)) and abs(has - v) < 0.08 * v][:1]
+    if not nets:
+        return ""
+    pins = list(dict.fromkeys(p.number for p in desk.board.parts[ref].pads if p.net == nets[0] and p.number))
+    spot = look.spot(f"V:{nets[0]}")
+    reads = f" A healthy board reads {spot.data['healthy']} there.{cite(spot)}" if spot else ""
+    both = " They are joined on the board, so any of them will do." if len(pins) > 1 else ""
+    return (f"{capital(desk.line(nets[0]))} is on {'pins' if len(pins) > 1 else 'pin'} {names(pins)} "
+            f"of {ref}.{cite(look.part(ref), look.net(nets[0]))}{both}{reads}")  # fmt: skip
+
+
 def compose(look: Look) -> str:
     asked = look.asked
     if asked.unknown and not asked.parts and not asked.nets:
@@ -2055,6 +2074,8 @@ def compose(look: Look) -> str:
         return (
             f"The drawing cannot say how often {asked.parts[0]} fails, only what would follow if it did. {_fail(look)}"
         )
+    if asked.parts and re.search(r"\b(?:which|what)\s+(?:pins?|pads?|legs?)\b", asked.text, re.I) and (said := _which_pin(look)):
+        return said
     return (_BY_KIND[asked.kind] if needs else _general)(look)
 
 

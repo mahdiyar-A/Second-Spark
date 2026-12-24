@@ -14,6 +14,7 @@ BATTERY = (
     "If the device has a lithium battery, disconnect it first. Stop at once if the battery is swollen, dented, "
     "hot or smells sweet, and take it to a recycling point."
 )
+KEEP_OFF = "A supply line is almost joined to ground. Keep the power off until the short is found."
 MAINS_REFUSAL = (
     "This sounds like a mains-powered device. Second Spark does not help with those, because the inside can kill "
     "you even when it is unplugged. Take it to a qualified repairer."

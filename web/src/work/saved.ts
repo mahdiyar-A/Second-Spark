@@ -1,10 +1,11 @@
 import type { BoardView, CaseView, Notes, Spot, Taken } from '../api/types'
 import { add, go, twin, type Kind, type Step, type Thread } from '../versions/tree'
+import type { Mended } from '../repair/mendLogic'
 import { sayValue, type Talk } from './logic'
 
 export interface Stuck { part: string; text: string }
 /** Everything a person put on the workbench for one board. */
-export interface Work { readings: Taken[]; symptoms: string[]; notes: Stuck[]; questions: Talk[] }
+export interface Work { readings: Taken[]; symptoms: string[]; notes: Stuck[]; questions: Talk[]; fixes?: Mended[] }
 export interface WorkThread extends Thread { tips?: Notes }
 
 export const EMPTY: Work = { readings: [], symptoms: [], notes: [], questions: [] }
@@ -12,7 +13,7 @@ export const keyOfWork = (board: string) => `work/${board}`
 const MOST_TALKS = 16
 
 const markOfWork = (w: Work) => JSON.stringify([
-  [...w.readings].sort((a, b) => a.id.localeCompare(b.id)).map((r) => [r.id, r.value]), [...w.symptoms].sort(), w.notes.map((q) => [q.part, q.text]),
+  [...w.readings].sort((a, b) => a.id.localeCompare(b.id)).map((r) => [r.id, r.value]), [...w.symptoms].sort(), w.notes.map((q) => [q.part, q.text]), ...(w.fixes?.length ? [w.fixes.map((q) => [q.part, q.at])] : []),
 ])
 
 export const workAt = (step: Step | undefined): Work => ({ ...EMPTY, ...(step?.state as Partial<Work> | undefined) })

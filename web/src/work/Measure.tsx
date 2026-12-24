@@ -25,11 +25,14 @@ interface Props {
   onFlip: () => void; onClose: () => void; close: boolean
   onFocus: (at: Focus) => void
   onSearch: () => void; busy: boolean
+  /** Set while the work card hangs beside the board, which then holds the next action. */
+  mending: boolean
+  onMend: (part: string) => void
 }
 
 /** Where to put the probes now, a meter to type into, and the slip that says what is off. */
 export function Measure(props: Props) {
-  const { board, bench, spot, onSearch, busy, onFocus } = props
+  const { board, bench, spot, onSearch, busy, onFocus, onMend, mending } = props
   const { work, checked, tick } = bench
   const suspects = checked?.suspects ?? []
   const typing = useRef(false) // the field had the keys when the last spot was put away
@@ -59,7 +62,8 @@ export function Measure(props: Props) {
               </ol>
             </>
           )}
-          <button className={css.main} onClick={onSearch} disabled={busy}>{busy ? 'Setting it up' : 'Find the fault step by step'}</button>
+          {!mending && suspects[0]?.part && suspects[0].p >= 0.4 && <button className={css.fix} onClick={() => onMend(suspects[0].part!)}>How do I fix {suspects[0].part}?</button>}
+          {!mending && <button className={css.main} onClick={onSearch} disabled={busy}>{busy ? 'Setting it up' : 'Find the fault step by step'}</button>}
         </section>
       )}
     </div>

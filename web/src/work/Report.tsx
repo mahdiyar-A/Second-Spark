@@ -31,6 +31,8 @@ export function Report({ board, bench, onClose }: { board: BoardView; bench: Ben
   const day = new Date().toLocaleDateString([], { dateStyle: 'long' })
   const [top, ...others] = checked?.suspects ?? []
   const symptoms = board.symptoms.filter((q) => work.symptoms.includes(q.id)).map((q) => q.label)
+  const last = work.fixes?.at(-1)
+  const cured = last?.works && !off.length ? last : null
   const name = `repair-report-${board.id}`
   return (
     <div className={css.wrap}>
@@ -54,8 +56,13 @@ export function Report({ board, bench, onClose }: { board: BoardView; bench: Ben
           <div>
             <h2>What was wrong with it</h2>
             <p>{symptoms.length ? `${symptoms.join('. ')}.` : 'No complaint was written down.'}</p>
-            <h2>Likely cause</h2>
-            {top ? (
+            <h2>{cured ? 'Cause' : 'Likely cause'}</h2>
+            {cured ? (
+              <>
+                <p><b>{cured.title}</b>. The board works again after this repair, so this was the cause.</p>
+                <p className={css.small}>The readings before and after are listed below.</p>
+              </>
+            ) : top ? (
               <>
                 <p><b>{top.label}</b>, {percent(top.p)}, {top.word}.</p>
                 {others.length > 0 && <p>Also possible: {others.map((q) => `${q.label} (${percent(q.p)})`).join('; ')}.</p>}
@@ -65,6 +72,25 @@ export function Report({ board, bench, onClose }: { board: BoardView; bench: Ben
             {work.notes.length > 0 && <><h2>Seen on the board</h2><ul>{work.notes.map((q) => <li key={q.part}><b>{q.part}</b>: <span className={css.hand}>{q.text}</span></li>)}</ul></>}
           </div>
         </div>
+
+        {(work.fixes?.length ?? 0) > 0 && (
+          <section className={css.fixes}>
+            <h2>What was repaired</h2>
+            {work.fixes!.map((f) => (
+              <div key={f.at}>
+                <h3>{f.title}. {f.works ? 'It works now.' : 'It did not cure the board.'}</h3>
+                {f.done.length > 0 && <p>Done: {f.done.map((q) => q.charAt(0).toLowerCase() + q.slice(1)).join('; ')}.</p>}
+                {f.rows.length > 0 && (
+                  <table>
+                    <thead><tr><th scope="col">Spot</th><th scope="col">Healthy board</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+                    <tbody>{f.rows.map((r) => <tr key={r.label}><td>{r.label}</td><td>{r.healthy}</td><td>{r.before || 'not measured'}</td><td><b>{r.after || 'not measured'}</b></td></tr>)}</tbody>
+                  </table>
+                )}
+                <p className={css.small}>{new Date(f.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</p>
+              </div>
+            ))}
+          </section>
+        )}
 
         <h2>Readings</h2>
         {rows.length ? (

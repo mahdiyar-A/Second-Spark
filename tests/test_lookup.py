@@ -194,6 +194,21 @@ def find(client, text):
     return r.json()
 
 
+def checked_only(monkeypatch):
+    """The seven hand-checked boards alone, so that a longer shelf does not change what is best."""
+    cards = [c for c in bench._shelf() if c["checked"] == "hand"]
+    monkeypatch.setattr(bench, "_shelf", lambda: cards)
+
+
+@pytest.mark.parametrize(("text", "id"), [
+    ("raspberry pi pico", PICO), ("arduino uno", UNO), ("blue pill", "stm32-breakout"),
+    ("sparkfun lipo charger basic miniusb", "lib-sparkfun-lipo-charger-basic-miniusb"),
+    ("adafruit bme680", "lib-adafruit-bme680"), ("my gps", "lib-adafruit-ultimate-gps"),
+])  # fmt: skip
+def test_the_whole_shelf_is_searched_by_name(client, text, id):
+    assert find(client, text)["matches"][0]["id"] == id
+
+
 @pytest.mark.parametrize(("text", "first", "why"), [
     ("something with wifi", ESP, "WiFi"),
     ("micro usb stm32", "stm32-", "Micro USB"),
@@ -203,13 +218,15 @@ def find(client, text):
     ("black board without micro usb", ESP, "Black"),
     ("raspberry pi pico", PICO, "Pico"),
 ])  # fmt: skip
-def test_a_board_is_found_by_its_facts(client, text, first, why):
+def test_a_board_is_found_by_its_facts(client, monkeypatch, text, first, why):
+    checked_only(monkeypatch)
     said = find(client, text)
     assert said["matches"][0]["id"].startswith(first) and why in said["matches"][0]["why"]
     assert len(said["matches"]) <= 6
 
 
-def test_finding_is_honest_about_what_is_not_there(client):
+def test_finding_is_honest_about_what_is_not_there(client, monkeypatch):
+    checked_only(monkeypatch)
     said = find(client, "small blue ESP32 with USB-C and a battery plug")
     assert (
         said["matches"][0]["id"] == ESP and "battery plug" in said["text"] and "not blue" in said["matches"][0]["why"]

@@ -4,6 +4,7 @@ import type { BoardView, Checked, Notes, Spot } from '../api/types'
 import { useGame } from '../case/game'
 import { duplicate, go, rename, type Kind, type Step } from '../versions/tree'
 import { get, put } from '../ui/keep'
+import type { Mended } from '../repair/mendLogic'
 import { sayValue, type Talk } from './logic'
 import { advance, answered, begin, EMPTY, keyOfWork, unpack, withNote, withReading, workFile, workOf, type Work, type WorkThread } from './saved'
 
@@ -75,6 +76,7 @@ export function useWork(board: BoardView) {
     change((w) => ({ ...w, symptoms: on ? [...w.symptoms, id] : w.symptoms.filter((q) => q !== id) }), 'symptom', on ? label : `Not any more: ${label}`)
   }, [change, board])
   const stick = useCallback((part: string, text: string) => change((w) => withNote(w, part, text), 'note', text.trim() ? `Note on ${part}` : `Note taken off ${part}`), [change])
+  const mended = useCallback((fix: Mended) => change((w) => ({ ...w, fixes: [...(w.fixes ?? []), fix].slice(-12) }), 'swap', `${fix.title}: ${fix.works ? 'works now' : 'still wrong'}`), [change])
   const learn = useCallback((talk: Talk) => { if (latest.current) keep(answered(latest.current, talk)) }, [keep])
   const setTips = useCallback((tips: Notes) => { if (latest.current) keep({ ...latest.current, tips }) }, [keep])
 
@@ -85,7 +87,7 @@ export function useWork(board: BoardView) {
     download(`${board.id}-${step.name ?? 'step'}.json`.toLowerCase().replace(/[^\w.-]+/g, '-'), JSON.stringify(workFile(board, find.current, step), null, 2), 'application/json')
   }, [board])
 
-  return { spots, thread, work, checked: quiet ? null : checked, tips: thread?.tips ?? null, measure, forget, tick, stick, learn, setTips, goTo, branch, call, save }
+  return { spots, thread, work, checked: quiet ? null : checked, tips: thread?.tips ?? null, measure, forget, tick, stick, mended, learn, setTips, goTo, branch, call, save }
 }
 export type Bench = ReturnType<typeof useWork>
 

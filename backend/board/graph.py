@@ -18,6 +18,31 @@ _KINDS = (
     ("resistor", re.compile(r"^R_\d", re.I)),
     ("capacitor", re.compile(r"^CP?_", re.I)),
 )  # fmt: skip
+# How Eagle libraries (SparkFun, Adafruit) and other makers call things. These drawings say little in the part's own name,
+# so the shape of the footprint is asked first and the letter in front of the number only after that.
+_SHAPES = (
+    ("other", re.compile(r"RESPACK|CAT16|TESTPOINT|TEST[-_]POINT|^PAD\.|^TPB|FIDUCIAL", re.I)),
+    ("led", re.compile(r"^CHIP-?LED|^LED[-_]?(\d|[TS]H)|^LED\d?MM", re.I)),
+    ("connector", re.compile(
+        r"^4UCONN|^USB|MICROB|MINIB|^JST|QWIIC|^STEMMA|DCJACK|POWER_JACK|^TERMBLOCK|SCREW-?TERM|^[1-4]X\d{1,2}(\D|$)|"
+        r"^ARDUINO_?R3|^FEATHERWING|^U\.FL|BOX_POSTS|AVR_ISP|MICRO-?SD|^SD_|HEADER|AUDIO-JACK|^SMA-(EDGE|J)|CASTELLATED|"
+        r"^MOLEX|^CORTEX", re.I)),
+    ("switch", re.compile(r"^BTN_|KMR2|RKB2|^EVQ|TACTILE|TACT|^SPDT|^DPDT|^EG1\d{3}|DIPSWITCH|^AYZ0202|^PEC11|^SWITCH",
+                          re.I)),
+    ("crystal", re.compile(r"^RESONATOR|^CRYSTAL|^XTAL|^HC49", re.I)),
+)  # fmt: skip
+_REGULATORS = re.compile(
+    r"NCP1117|MIC52\d\d|RT9080|RT9193|SPX3819|AP2112|TLV70\d|TLV755|LP5907|LP2985|MCP170[02]|AP2127|XC6206|"
+    r"MCP7383[12]|TP405[46]|(?:LTC|BL)4054|MCP73812|^V_REG|^VREG|AP63\d{3}|AP3429|AP62\d{3}|TPS62\d{2,3}|TPS56\d{3}|TLV62\d{3}|SY8\d{3}|LMR14\d{3}|MP2307|MPM3610", re.I
+)  # fmt: skip
+_COLOUR = re.compile(r"(red|green|blue|yellow|orange|white|amber|pink)\b", re.I)
+_LETTERS = (
+    ("resistor", re.compile(r"^R\d"), re.compile(r"^\d+(\.\d+)?\s*(R|k|M|Meg|ohms?|Ω|E)?\d*(\W|$)", re.I)),
+    ("capacitor", re.compile(r"^P?C\d"), re.compile(r"\d\s*(u|µ|μ|n|p)|^\.?\d", re.I)),
+    ("ferrite", re.compile(r"^(FB|L)\d"), re.compile(r"")),
+    ("diode", re.compile(r"^D\d"), re.compile(r"")),
+)
+
 # Easy places to rest a probe, best first.
 _EASY = (
     "capacitor",
@@ -37,18 +62,55 @@ _EASY = (
 
 def kind_of(board: Board, ref: str) -> str:
     part = board.parts[ref]
+    ends = len({p.number for p in part.pads})
+    if found := _by_shape(part.footprint, part.value, ref, ends):
+        return found
     for kind, pattern in _KINDS:
         if any(pattern.search(text) for text in (part.footprint, part.value, ref)):
             return kind
-    if len({p.number for p in part.pads}) == 2 and re.match(r"D_|D\d+$", part.footprint + part.ref):
+    if ends == 2 and re.match(r"D_|D\d+$", part.footprint + part.ref):
         return "diode"
     return "chip" if len(part.pads) > 4 else "other"
+
+
+def _by_shape(footprint: str, value: str, ref: str, ends: int) -> str | None:
+    """The kind of a part from an Eagle library, or None when this is not how its drawing is named."""
+    if footprint.startswith("NC_TRACE"):
+        return "resistor"  # a solder jumper drawn closed
+    if re.match(r"^(R|C|CP|D|L|LED|SW|Crystal)_[A-Z0-9]", footprint) or ":" in footprint:
+        return None  # KiCad names
+    for kind, pattern in _SHAPES:
+        if pattern.search(footprint) and not (kind == "led" and ends != 2):
+            return kind
+    if _REGULATORS.search(value) and ends > 2:
+        return "regulator"
+    if re.fullmatch(r"[1-9]\.?\d?V( LDO)?", value) and re.match(r"SOT-?23-?5|SOT-?223", footprint):
+        return "regulator"
+    if ends == 2 and re.match(r"^(LED|D|L)\d", ref) and _COLOUR.match(value):
+        return "led"
+    if ends == 2 and "LED" not in f"{ref} {footprint} {value}".upper():
+        for kind, letter, says in _LETTERS:
+            if letter.search(ref) and says.search(value):
+                return kind
+    if re.match(r"^(Q|K|TP|JP|J|X|MS)\d", ref) and not re.search(r"Crystal|^SOT|QFN|WROOM", footprint, re.I):
+        return {"J": "connector", "Q": "other", "K": "other", "T": "other"}.get(ref[0]) if ends > 1 else "other"
+    if re.match(r"^(U?EXT|CON|CN)\d*$", ref) and ends > 1:
+        return "connector"
+    if re.match(r"^Q\d", ref) and re.match(r"^S(OT|C)", footprint):
+        return "other"
+    if (
+        re.match(r"^[XL]\d", ref)
+        and ends > 2
+        and not re.search(r"crystal|xtal|CSTC|\dHz|INDUCTOR|CHOKE", footprint + value, re.I)
+    ):
+        return "chip" if ends > 4 else "other"
+    return None
 
 
 def ends_of(board: Board, ref: str) -> tuple[str, str]:
     """The two pads of a simple part, first and second. For diodes and LEDs the first is the cathode."""
     numbers = list(dict.fromkeys(p.number for p in board.parts[ref].pads if p.number))
-    for pair in (("1", "2"), ("K", "A"), ("C", "A")):
+    for pair in (("1", "2"), ("K", "A"), ("C", "A"), ("CATHODE", "ANODE"), ("-", "+")):
         if set(pair) <= set(numbers):
             return pair
     return (numbers[0], numbers[1]) if len(numbers) > 1 else (numbers[0], numbers[0])

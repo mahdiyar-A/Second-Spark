@@ -28,6 +28,10 @@ function art(name: string) {
     return <><path d="M27 27l12 12" stroke={Ink} strokeWidth="6" strokeLinecap="round" /><circle cx="18" cy="18" r="13" fill="#d5e6ea" stroke={Ink} strokeWidth="2.600" /><path d="M10 17a8 8 0 0 1 7-7" stroke="#fff" strokeWidth="3" fill="none" strokeLinecap="round" /></>
   if (/tape/.test(name))
     return <><path d="M22 36h18v-6" fill="#d48a17" /><circle cx="20" cy="21" r="16" fill="#d48a17" stroke={Ink} /><circle cx="20" cy="21" r="8.500" fill="#f4f6f2" stroke={Ink} /><path d="M20 37h20v-6H32" fill="#d48a17" stroke={Ink} /></>
+  if (/meter/.test(name))
+    return <><path d="M10 3h24v38H10z" fill="#e3a51d" stroke={Ink} /><path d="M14 7h16v9H14z" fill="#b6c5a2" stroke={Ink} /><path d="M17 13.500h2M21 10v4h3v-4h-3M26 10v4" stroke={Ink} strokeWidth="1.200" fill="none" /><circle cx="22" cy="26" r="6.500" fill="#24384a" stroke={Ink} /><path d="M22 26l3-4" stroke="#fff" strokeWidth="1.800" /><circle cx="17" cy="37" r="1.800" fill={Ink} /><circle cx="27" cy="37" r="1.800" fill="#c2321f" /></>
+  if (/supply/.test(name))
+    return <><path d="M4 10h36v26H4z" fill="#dfe6e7" stroke={Ink} /><path d="M8 14h17v9H8z" fill="#1c2428" /><path d="M11 21v-4M15 21v-4h3v4zM22 21v-4" stroke="#8ff0b8" strokeWidth="1.300" fill="none" /><circle cx="33" cy="18" r="4" fill="#24384a" /><path d="M33 18v-3" stroke="#fff" strokeWidth="1.400" /><circle cx="13" cy="30" r="2.600" fill={Ink} /><circle cx="22" cy="30" r="2.600" fill="#c2321f" /></>
   if (/sucker|braid|wick/.test(name))
     return <><path d="M6 34L30 10l5 5L11 39z" fill="#2f5f93" stroke={Ink} /><path d="M32 12l5-6 2 2-5 6z" fill="#f4f6f2" stroke={Ink} /><path d="M14 28l4 4M20 22l4 4" stroke="#9cc3ea" strokeWidth="2" /></>
   return <><path d="M8 12h28v26H8z" fill="#c2321f" stroke={Ink} /><path d="M16 12V7h12v5M8 22h28" stroke={Ink} strokeWidth="2.400" fill="none" /><path d="M19 19h6v6h-6z" fill="url(#steel)" stroke={Ink} /></>

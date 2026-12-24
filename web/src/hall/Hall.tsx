@@ -14,8 +14,8 @@ const DESKS: { id: Desk; label: string; title: string; line: string; art: ReactN
     art: <><path d="M4 7h22v26H4z" fill="#0e5a45" /><path d="M9 12h8v8H9zM9 25h5M18 25h4" stroke="#edf0ea" /><circle cx="26" cy="24" r="8" fill="#dcebee" /><path d="M32 30l6 6" strokeWidth="3.6" /></>,
   },
   {
-    id: 'own', label: 'Upload a board', title: 'Your board is not in the drawer? Bring its design file.',
-    line: 'From one KiCad file the bench works out what every spot on your board should read.',
+    id: 'own', label: 'Upload a board', title: 'Not in the drawer? Bring your own board.',
+    line: 'With its design file, or with only the board in your hand. The bench works out what each spot should read.',
     art: <><path d="M9 4h15l8 8v24H9z" fill="#f4f6f2" /><path d="M24 4v8h8" /><path d="M14 18h6v6h-6zM20 21h7v9M17 24v6" stroke="#1b4a86" /></>,
   },
   {

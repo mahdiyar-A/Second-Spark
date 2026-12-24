@@ -1,0 +1,16 @@
+.desk { width: min(1240px, 100%); height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); align-items: center; gap: 34px; }
+.fields { flex: 0 1 auto; min-height: 0; overflow: auto; scrollbar-width: thin; display: grid; gap: 11px; padding: 3px 4px 8px; margin: 0 -4px 6px; border-bottom: 1px dashed #8fa0a7; }
+.fields label { display: grid; gap: 2px; min-width: 0; font-weight: 600; font-size: 15px; line-height: 1.3; }
+.fields > label { grid-template-columns: 130px minmax(0, 1fr); align-items: center; }
+.input { display: grid; grid-template-columns: minmax(0, 1.4fr) 84px auto; align-items: end; gap: 0 12px; }
+.fields .tick { display: flex; align-items: center; gap: 9px; min-height: 38px; font-size: 16px; } .tick input { width: 21px; height: 21px; margin: 0; accent-color: var(--ink); }
+.many { display: grid; gap: 5px; justify-items: start; margin: 0; padding: 7px 0 0; border: 0; border-top: 1px dashed #8fa0a7; min-width: 0; }
+.many legend { float: left; width: 100%; padding: 0; font: 700 16.5px/1.3 var(--text); } .many legend small { margin-left: 6px; font-weight: 500; font-size: 14.5px; } .many > * { clear: both; }
+.maker, .user { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 84px 84px 34px; gap: 0 10px; align-items: end; }
+.user { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 34px; } .maker > button, .user > button { grid-area: auto !important; } .maker input, .user input, .user select { width: 100%; }
+.page { position: relative; min-height: 0; max-height: 100%; margin: 0; padding: 16px 20px 14px 44px; display: flex; flex-direction: column; background: #fdfbf2 linear-gradient(90deg, #0000 33px, #e39a8d 33px 34.500px, #0000 34.500px); box-shadow: 0 2px 0 #c8c4b2, 0 12px 24px #14212a59; rotate: 0.7deg; }
+.page::before { content: ''; position: absolute; left: 11px; top: 26px; bottom: 26px; width: 12px; background: radial-gradient(circle at 6px 6px, #5f7682 5.500px, #0000 6.500px) 0 0 / 12px 96px; }
+.page svg { display: block; width: 100%; min-height: 0; flex: 0 1 auto; }
+.page figcaption { margin-top: 6px; font-size: 15px; line-height: 1.35; }
+@media (max-width: 960px) { .desk { grid-template-columns: minmax(0, 1fr); height: auto; gap: 22px; } .fields { max-height: none; overflow: visible; } }
+@media (max-width: 600px) { .fields > label { grid-template-columns: 1fr; } .input { grid-template-columns: 1fr 74px; gap: 4px 10px; } .maker { grid-template-columns: minmax(0, 1fr) 66px 66px 40px; gap: 0 7px; } .user { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 0 7px; } .page { padding-right: 12px; } }

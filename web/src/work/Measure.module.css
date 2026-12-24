@@ -67,6 +67,7 @@
 .verdict li b { margin-top: 4px; font: 700 12.5px/1.2 var(--mono); font-stretch: 76%; } .verdict li small { font: 600 13.5px/1.2 var(--text); }
 .verdict li button:hover b { text-decoration: underline; }
 .main { width: 100%; min-height: 46px; box-shadow: 0 4px 0 #a86d08, 0 7px 9px #14212a4d, inset 0 1px 0 #ffe7ae; margin-bottom: 4px; }
+.fix { width: 100%; min-height: 34px; margin-bottom: 5px; border: 2px solid var(--ink); border-radius: 6px; background: #ecdfb9; color: var(--ink); font: 700 15.5px var(--text); cursor: pointer; } .fix:hover { background: #fff3cf; }
 .main:disabled { opacity: 0.75; }
 
 @media (max-height: 800px) and (min-width: 961px) {

@@ -63,6 +63,14 @@ def _first(look: Look) -> str:
     """The two readings that split the suspects best before anything is known."""
     desk, pred = look.desk, look.desk.pred
 
+    order = [(f"{k}:{n}") for k in "RV" for n in dict.fromkeys([desk.supply["net"], *desk.power])]
+    order = [i for i in order if i in desk.spots]  # the order of the workbench: look for a short before any power
+    if len(order) >= 2 and order[0].startswith("R:"):
+        ohms, volts = look.spot(order[0]), look.spot(next((i for i in order if i.startswith("V:")), order[1]))
+        return (f"Before you give it power, measure {desk.label(order[0])}. Healthy is {ohms.data['healthy']}, and almost "
+                f"nothing means a short.{cite(ohms)} If that is fine, take {desk.label(volts.key.removeprefix('spot:'))} "
+                f"next and look for {volts.data['healthy']}.{cite(volts)}")  # fmt: skip
+
     def pick(case: Case, used: str = "") -> str:
         for step in plan(pred, case):
             if step.test.id in desk.spots and step.test.type in ("voltage", "resistance") and step.test.id != used:

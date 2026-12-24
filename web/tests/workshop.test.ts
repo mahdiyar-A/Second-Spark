@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { slim, wrongFile } from '../src/workshop/slim'
+import { prepare, slim, wrongFile } from '../src/workshop/slim'
 import { example, readSpot, restore, suggested, toPair } from '../src/workshop/spots'
 
 describe('slimming a board file', () => {
@@ -33,6 +33,16 @@ describe('slimming a board file', () => {
     expect(wrongFile('x.kicad_sch', '(kicad_sch')).toContain('schematic')
     expect(wrongFile('x.JPG', '....')).toContain('picture')
     expect(wrongFile('x', '')).toContain('.kicad_pcb')
+    expect(wrongFile('gerbers.zip', 'PK\u0003\u0004')).toContain('Unpack')
+    expect(wrongFile('top.GTL', 'G04*')).toContain('Gerber')
+    expect(wrongFile('board.pdf', '%PDF-1.7')).toContain('I only have the board')
+  })
+  it('lets other board programs through, whatever the name, and leaves them alone', () => {
+    expect(wrongFile('radio.brd', '<?xml version="1.0"?>\n<!DOCTYPE eagle SYSTEM "eagle.dtd">\n<eagle version="9.6.2">')).toBeNull()
+    expect(wrongFile('strange.name', 'P  JOB   X\nP  UNITS CUST 0')).toBeNull()
+    expect(wrongFile('a.json', '{"head":"3~1.7"}')).toBeNull()
+    expect(prepare('P  UNITS  (model x)   A')).toBe('P  UNITS  (model x)   A')
+    expect(prepare('(kicad_pcb  (model x))')).toBe('(kicad_pcb )')
   })
 })
 

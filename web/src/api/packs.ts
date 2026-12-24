@@ -16,6 +16,8 @@ export async function packOf(id: string | null): Promise<Pack | null> {
   return known.get(id)?.pack ?? null
 }
 
+export const keptBoard = async (id: string): Promise<OwnBoard | null> => ((await packOf(id)) ? known.get(id) ?? null : null)
+
 export async function ownBoards(): Promise<OwnBoard[]> {
   for (const b of await all<OwnBoard>('boards')) known.set(b.card.id, b)
   return [...known.values()]

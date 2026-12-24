@@ -536,6 +536,8 @@ class Router:
         try:
             status, _, body = self._http("GET", provider, "/models", None, min(until, self._clock() + 3.0))
         except httpx.HTTPError as error:
+            if isinstance(error, httpx.ReadTimeout) and provider.chosen:
+                return  # a small server of one's own is busy answering, and its models were named anyway
             self._record(provider, "", "models", 0.0, "unreachable")
             raise _Failed("unreachable") from error
         if status in (401, 403):

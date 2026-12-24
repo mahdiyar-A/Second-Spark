@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type FormEvent } from 'react'
 import { api, ApiError } from '../api/client'
 import { forgetBoard, keepBoard } from '../api/packs'
-import type { BoardBuilt, BoardPlan, BoardRead, Feeder } from '../api/types'
+import type { BoardBuilt, BoardPlan, BoardRead, Feeder, Found, ShelfBoard } from '../api/types'
 import { BoardPicture } from '../board/BoardArt'
 import { useGame } from '../case/game'
 import { Tape } from '../ui/bits'
 import { sound } from '../ui/sound'
 import desk from '../hall/Desk.module.css'
 import { OwnMap, SUPPLY, INKS } from './OwnMap'
-import { MOST_BYTES, slim, wrongFile } from './slim'
+import { Sketch } from './OwnSketch'
+import { MOST_BYTES, prepare, TAKES, wrongFile } from './slim'
 import css from './Own.module.css'
 
 const said = (error: unknown) => error instanceof ApiError ? error.message : 'Something went wrong while reading this file. Try once more.'
@@ -18,15 +19,24 @@ const text = (n: number) => String(n)
 export function Own() {
   const [read, setRead] = useState<BoardRead | null>(null)
   const [done, setDone] = useState<BoardBuilt | null>(null)
-  const step = done ? 'done' : read ? 'check' : 'start'
+  const [byHand, setByHand] = useState(false)
+  const step = done ? 'done' : read ? 'check' : byHand ? 'sketch' : 'start'
   useEffect(() => { document.querySelector('[data-top]')?.scrollTo(0, 0) }, [step]) // each step starts at its top on a phone
-  if (done) return <Ready built={done} onBack={() => { setDone(null); setRead(null) }} />
+  if (done) return <Ready built={done} onBack={() => { setDone(null); setRead(null); setByHand(false) }} />
   if (read) return <Check read={read} onBack={() => setRead(null)} onDone={setDone} />
-  return <HandIn onRead={setRead} />
+  if (byHand) return <Sketch onBack={() => setByHand(false)} onDone={setDone} />
+  return <HandIn onRead={setRead} onSketch={() => setByHand(true)} />
 }
 
-function HandIn({ onRead }: { onRead: (read: BoardRead) => void }) {
-  const { dispatch } = useGame()
+const SLEEVES = [
+  { name: 'KiCad', end: '.kicad_pcb', where: 'in the project folder', tone: '#cfe3d2' },
+  { name: 'Eagle', end: '.brd', where: 'next to the .sch file', tone: '#f0cfc0' },
+  { name: 'EasyEDA', end: '.json', where: 'File, Export, EasyEDA', tone: '#cddcee' },
+  { name: 'Altium and others', end: '.ipc .d356', where: 'export an IPC-D-356 netlist', tone: '#e0c691' },
+  { name: 'Boardview', end: '.bvr .brd', where: 'from laptop repair, as plain text', tone: '#dccfe6' },
+]
+
+function HandIn({ onRead, onSketch }: { onRead: (read: BoardRead) => void; onSketch: () => void }) {
   const [busy, setBusy] = useState('')
   const [problem, setProblem] = useState('')
   const [over, setOver] = useState(false)
@@ -35,13 +45,13 @@ function HandIn({ onRead }: { onRead: (read: BoardRead) => void }) {
   const take = async (file: Blob, name: string) => {
     if (busy) return
     setProblem('')
-    const wrong = wrongFile(name, await file.slice(0, 200).text())
+    const wrong = wrongFile(name, await file.slice(0, 6000).text())
     if (wrong) return setProblem(wrong)
     setBusy(`Reading ${name}`)
     try {
-      const small = slim(await file.text())
+      const small = prepare(await file.text())
       if (new Blob([small]).size > MOST_BYTES) return setProblem('This board is very large, more than the bench can hold. Boards with up to about a hundred parts work best.')
-      const got = await api.readBoard(small, name.replace(/\.kicad_pcb$/i, '').replace(/[_-]+/g, ' ').slice(0, 60), helped)
+      const got = await api.readBoard(small, name.replace(/\.[a-z0-9_]{2,10}$/i, '').replace(/[_-]+/g, ' ').slice(0, 60), helped, name.slice(-200))
       sound.print()
       onRead(got)
     } catch (error) {
@@ -72,38 +82,81 @@ function HandIn({ onRead }: { onRead: (read: BoardRead) => void }) {
         <span className={css.lid} aria-hidden="true" />
         <div className={css.glass}>
           <span className={css.beam} aria-hidden="true" />
-          <svg className={css.sheet} viewBox="0 0 120 150" aria-hidden="true">
-            <path d="M8 4h78l26 26v116H8z" fill="#f4f6f2" stroke="#14212a" strokeWidth="2.4" strokeLinejoin="round" /><path d="M86 4v26h26" fill="#d5dddb" stroke="#14212a" strokeWidth="2.4" strokeLinejoin="round" />
-            <g fill="none" stroke="#1b4a86" strokeWidth="2.6"><path d="M24 48h70v66H24z" strokeWidth="2" /><path d="M36 62h16v16H36zM70 60h12M70 68h12M52 70h10l8 14v16M44 78v22h14" /><circle cx="82" cy="100" r="5" /></g>
-            <text x="60" y="136" textAnchor="middle" fontFamily="var(--mono)" fontSize="11" fontWeight="600" fill="#14212a">.kicad_pcb</text>
-          </svg>
           <div className={css.ask}>
-            <h2>{busy || 'Lay the design file here'}</h2>
-            <p>{busy ? (helped ? 'Finding the parts, the lines and the power. This can take a little while.' : 'Finding the parts, the lines and the power.') : 'Drop the file that ends in .kicad_pcb, or choose it.'}</p>
+            <h2>{busy || 'I have the design file'}</h2>
+            <p>{busy ? (helped ? 'Finding the parts, the lines and the power. This can take a little while.' : 'Finding the parts, the lines and the power.') : 'Drop it on the glass, or choose it.'}</p>
             <div className={css.row}>
               <button className={desk.go} disabled={!!busy} onClick={() => input.current?.click()}>Choose a file</button>
               <button className={desk.plain} disabled={!!busy} onClick={() => void sample()}>Try it with a sample file</button>
             </div>
-            <input ref={input} type="file" accept=".kicad_pcb" hidden aria-label="Design file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void take(f, f.name) }} />
+            <input ref={input} type="file" accept={TAKES} hidden aria-label="Design file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void take(f, f.name) }} />
           </div>
         </div>
-        <label className={css.helper}><input type="checkbox" checked={helped} onChange={(e) => setHelped(e.target.checked)} />
-          <span><b>Let an AI help label the parts</b><small>Part values, footprints and net names then go to an outside AI service, if one is set up.</small></span></label>
         <p role="alert" className={css.problem}>{problem}</p>
+        <ul className={css.sleeves} aria-label="Files the bench can read">
+          {SLEEVES.map((f) => <li key={f.name} style={{ '--tone': f.tone } as CSSProperties}><b>{f.name}</b><code>{f.end}</code><span>{f.where}</span></li>)}
+        </ul>
+        <label className={css.helper}><input type="checkbox" checked={helped} onChange={(e) => setHelped(e.target.checked)} />
+          <span><b>Let an AI help label the parts</b><small>Part values, footprints and net names then go to an outside AI service, if one is set up. The file itself stays in this browser; the server works on a copy and does not save it.</small></span></label>
       </section>
       <div className={css.side}>
-        <section className={desk.paper}>
-          <Tape at="top" />
-          <h2>Why a file, and not a photo?</h2>
-          <p>A photo shows the parts, but not which pins are joined under them. The design file knows every connection, so the bench can work out what each reading should be.</p>
-          <p><b>Where to find it:</b> many boards publish theirs. Look on the maker's page or GitHub for a KiCad file ending in .kicad_pcb.</p>
-          <p><b>What happens to it:</b> it is kept in this browser. The server gets a copy to work on while you use the board, holds it in memory and does not save the file.</p>
-          <p className={css.nofile}><b>No file?</b> <button className={desk.link} onClick={() => dispatch({ type: 'desk', desk: 'compare' })}>Compare it with a working board</button> or <button className={desk.link} onClick={() => dispatch({ type: 'desk', desk: 'library' })}>look for a similar one in the drawer</button></p>
-        </section>
+        <NoFile onSketch={onSketch} />
         <Kept />
       </div>
       <p className="sr" role="status">{busy}</p>
     </div>
+  )
+}
+
+/** Three ways on for somebody who has the board in their hand and nothing else. */
+function NoFile({ onSketch }: { onSketch: () => void }) {
+  const { dispatch, work } = useGame()
+  const [words, setWords] = useState('')
+  const [found, setFound] = useState<Found | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState('')
+  const [shelf, setShelf] = useState<ShelfBoard[]>([])
+  const look = async (e: FormEvent) => {
+    e.preventDefault()
+    if (busy) return
+    if (words.trim().length < 3) return setProblem('Say a little more, like “small blue board with USB-C that charges a battery”.')
+    setBusy(true)
+    setProblem('')
+    try {
+      const [got, all] = await Promise.all([api.findBoard(words.trim()), api.library()])
+      setShelf(all)
+      setFound(got)
+    } catch (error) { setProblem(error instanceof ApiError ? error.message : 'That did not work. Try once more.') } finally { setBusy(false) }
+  }
+  const lay = async (id: string, name: string) => {
+    await work(id)
+    dispatch({ type: 'notice', text: `These healthy readings are for the ${name}, not for your board. Where yours is built differently they will differ.` })
+  }
+  const close = (found?.matches ?? []).flatMap((m) => { const b = shelf.find((q) => q.id === m.id); return b ? [{ ...m, name: b.name }] : [] }).slice(0, 2)
+  return (
+    <section className={css.nofile} aria-label="I only have the board">
+      <i className={css.string} aria-hidden="true" />
+      <h2>I only have the board</h2>
+      <p>That is how it is with most things that break. There are three ways on.</p>
+      <ol>
+        <li className={css.first}>
+          <b>Write down what you can see</b>
+          <span>The plug, the regulators, the main chips. The bench turns it into a simple map you can measure against.</span>
+          <button className={desk.go} onClick={onSketch}>Write it down</button>
+        </li>
+        <li>
+          <b>Find one that is like it</b>
+          <form onSubmit={(e) => void look(e)}><label className="sr" htmlFor="own-words">Describe your board</label><input id="own-words" className={desk.field} value={words} maxLength={200} placeholder="Blue, USB-C, charges a battery" onChange={(e) => setWords(e.target.value)} /><button className={desk.plain} disabled={busy}>{busy ? 'Looking' : 'Look'}</button></form>
+          <span role="status">{problem || (found && !close.length ? 'Nothing in the drawer is close. Write down what you can see instead.' : '')}</span>
+          {close.map((m) => <span key={m.id} className={css.match}><button className={desk.link} onClick={() => void lay(m.id, m.name)}>Open the {m.name}</button> {m.why}</span>)}
+          {close.length > 0 && <small>The readings will be for that design. If yours differs, treat them as hints.</small>}
+        </li>
+        <li>
+          <b>Hold it against one that works</b>
+          <span>If you have two of the same, <button className={desk.link} onClick={() => dispatch({ type: 'desk', desk: 'compare' })}>compare them spot by spot</button>.</span>
+        </li>
+      </ol>
+    </section>
   )
 }
 
@@ -202,7 +255,7 @@ function Check({ read, onBack, onDone }: { read: BoardRead; onBack: () => void; 
       <form className={`${desk.paper} ${css.form}`} onSubmit={(e) => void submit(e)}>
         <Tape at="right" />
         <h2 ref={head} tabIndex={-1}>Is this how it is powered?</h2>
-        <p className={css.lead}>{view.parts.length} parts and {view.nets.length} lines were read from the file. The power is a guess, {read.source === 'rule-based' ? 'made by fixed rules' : `made by fixed rules and ${read.source}`}. Correct what is wrong.</p>
+        <p className={css.lead}>{view.parts.length} parts and {view.nets.length} lines were read from the {read.kind ?? 'design'} file. The power is a guess, {read.source === 'rule-based' ? 'made by fixed rules' : `made by fixed rules and ${read.source}`}. Correct what is wrong.</p>
         <div className={css.fields}>
           <label className={css.wide}>Name<input className={desk.field} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} /></label>
           <fieldset className={css.supply}>
@@ -227,6 +280,7 @@ function Check({ read, onBack, onDone }: { read: BoardRead; onBack: () => void; 
             ))}
             {free && <button type="button" className={desk.link} onClick={add}>Add a regulator</button>}
           </div>
+          {!!read.doubts?.length && <div className={css.notes}><h3>Worth checking</h3><ul>{read.doubts.map((d, i) => <li key={i}><b>{d.title}.</b> {d.reason}</li>)}</ul><p>You can correct values here, or any time later on the workbench.</p></div>}
           {read.notes.length > 0 && <div className={css.notes}><h3>Notes from reading the file</h3><ul>{read.notes.map((n, i) => <li key={i}>{n}</li>)}</ul></div>}
         </div>
         <p role="alert" className={css.problem}>{problem}</p>
@@ -243,6 +297,7 @@ function Check({ read, onBack, onDone }: { read: BoardRead; onBack: () => void; 
 function Ready({ built, onBack }: { built: BoardBuilt; onBack: () => void }) {
   const { work } = useGame()
   const { view, card, suspects, tests } = built
+  const sketch = view.source.built.startsWith('This is a sketch')
   const [going, setGoing] = useState(false)
   const head = useRef<HTMLHeadingElement>(null)
   useEffect(() => head.current?.focus({ preventScroll: true }), [])
@@ -257,9 +312,9 @@ function Ready({ built, onBack }: { built: BoardBuilt; onBack: () => void }) {
         <Tape at="right" />
         <h2 ref={head} tabIndex={-1}>{view.name} is ready.</h2>
         <p>The bench knows {view.parts.length} parts and {view.nets.length} lines on it. With a meter it can tell faults in {suspects} of the parts apart, using {tests} different readings.</p>
-        <p>Its healthy values are worked out from the file, not measured on a real board. If one looks wrong to you, trust your data sheet.</p>
+        <p>{sketch ? 'It is a sketch of what you saw, with the usual small parts filled in. Readings on the voltage lines are a good guide; the rest is a rough one.' : 'Its healthy values are worked out from the file, not measured on a real board.'} If something looks wrong, correct it on the workbench.</p>
         <button className={desk.go} disabled={going} onClick={go}>{going ? 'Bringing it over' : 'Put it on the bench'}</button>
-        <p className={css.after}>It also lies in the drawer now, under Yours. It is kept in this browser only. <button className={desk.link} onClick={onBack}>Upload another file</button></p>
+        <p className={css.after}>It also lies in the drawer now, under Yours. It is kept in this browser only. <button className={desk.link} onClick={onBack}>Bring another board</button></p>
       </section>
     </div>
   )

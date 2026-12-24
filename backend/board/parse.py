@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from backend.board.sexpr import SexprError, child, children, parse, value
@@ -204,17 +204,10 @@ def _part(node: list, names: dict[str, str]) -> Part | None:
         pads.append(Pad(raw[1], _net(raw, names), px, py, w, h, pad_angle, raw[3], _pad_side(raw)))
     if not ref or not pads:
         return None  # mounting holes and logos: nothing to measure
-    xs, ys = [], []
-    for pad in pads:
-        t = math.radians(pad.angle)
-        dx = (abs(pad.w * math.cos(t)) + abs(pad.h * math.sin(t))) / 2
-        dy = (abs(pad.w * math.sin(t)) + abs(pad.h * math.cos(t))) / 2
-        xs += [pad.x - dx, pad.x + dx]
-        ys += [pad.y - dy, pad.y + dy]
     footprint = node[1].split(":")[-1] if len(node) > 1 and isinstance(node[1], str) else ""
     return Part(
         ref, _text(node, "Value"), footprint, fx, fy, _side(value(node, "layer")),
-        tuple(pads), (min(xs), min(ys), max(xs), max(ys)),
+        tuple(pads), bounds(pads),
     )  # fmt: skip
 
 
@@ -240,10 +233,37 @@ def parse_board(text: str, board_id: str, name: str = "") -> Board:
                 warnings.append(f"Two parts are both called {part.ref}; only the first is used.")
                 continue
             parts[part.ref] = part
+    tracks = []
+    for seg in children(root, "segment"):
+        (x1, y1), (x2, y2) = _numbers(child(seg, "start"), 2), _numbers(child(seg, "end"), 2)
+        width_mm = _numbers(child(seg, "width"), 1)[0]
+        tracks.append(Track(x1, y1, x2, y2, width_mm, _side(value(seg, "layer")), _net(seg, names)))
+    vias = []
+    for via in children(root, "via"):
+        x, y = _numbers(child(via, "at"), 2)
+        vias.append((x, y, _numbers(child(via, "size"), 1)[0]))
+    return assemble(board_id, name, parts, [list(line) for line in _outline(root)], tracks, vias, warnings)
+
+
+def bounds(pads: Iterable[Pad]) -> tuple[float, float, float, float]:
+    """The box around a part's pads."""
+    xs, ys = [], []
+    for pad in pads:
+        t = math.radians(pad.angle)
+        dx = (abs(pad.w * math.cos(t)) + abs(pad.h * math.sin(t))) / 2
+        dy = (abs(pad.w * math.sin(t)) + abs(pad.h * math.cos(t))) / 2
+        xs += [pad.x - dx, pad.x + dx]
+        ys += [pad.y - dy, pad.y + dy]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def assemble(
+    board_id: str, name: str, parts: dict[str, Part], lines: list[list[tuple[float, float]]],
+    tracks: list[Track], vias: list[tuple[float, float, float]], warnings: list[str],
+) -> Board:  # fmt: skip
+    """The last steps for every file format: move the corner to 0, 0 and list what each net joins. Y points down."""
     if not parts:
         raise BoardError("This board has no parts with pads, so there is nothing to test.")
-
-    lines = [list(line) for line in _outline(root)]
     xs = [x for line in lines for x, _ in line] or [x for p in parts.values() for x in p.bbox[::2]]
     ys = [y for line in lines for _, y in line] or [y for p in parts.values() for y in p.bbox[1::2]]
     if not lines:
@@ -251,12 +271,9 @@ def parse_board(text: str, board_id: str, name: str = "") -> Board:
     ox, oy, width, height = min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)
 
     def moved(part: Part) -> Part:
-        pads = tuple(
-            Pad(p.number, p.net, p.x - ox, p.y - oy, p.w, p.h, p.angle, p.shape, p.side) for p in part.pads
-        )
+        pads = tuple(replace(p, x=p.x - ox, y=p.y - oy) for p in part.pads)
         x1, y1, x2, y2 = part.bbox
-        box = (x1 - ox, y1 - oy, x2 - ox, y2 - oy)
-        return Part(part.ref, part.value, part.footprint, part.x - ox, part.y - oy, part.side, pads, box)
+        return replace(part, x=part.x - ox, y=part.y - oy, pads=pads, bbox=(x1 - ox, y1 - oy, x2 - ox, y2 - oy))
 
     parts = {ref: moved(parts[ref]) for ref in sorted(parts)}
     nets: dict[str, list[tuple[str, str]]] = {}
@@ -264,23 +281,11 @@ def parse_board(text: str, board_id: str, name: str = "") -> Board:
         for pad in part.pads:
             if pad.net and (part.ref, pad.number) not in nets.setdefault(pad.net, []):
                 nets[pad.net].append((part.ref, pad.number))
-
-    tracks = []
-    for seg in children(root, "segment"):
-        (x1, y1), (x2, y2) = _numbers(child(seg, "start"), 2), _numbers(child(seg, "end"), 2)
-        width_mm = _numbers(child(seg, "width"), 1)[0]
-        tracks.append(
-            Track(x1 - ox, y1 - oy, x2 - ox, y2 - oy, width_mm, _side(value(seg, "layer")), _net(seg, names))
-        )
-    vias = []
-    for via in children(root, "via"):
-        x, y = _numbers(child(via, "at"), 2)
-        vias.append((x - ox, y - oy, _numbers(child(via, "size"), 1)[0]))
-
     return Board(
         board_id, name or board_id, parts, {k: tuple(v) for k, v in nets.items()},
         tuple(tuple((x - ox, y - oy) for x, y in line) for line in lines),
-        tuple(tracks), tuple(vias), width, height, tuple(warnings),
+        tuple(replace(t, x1=t.x1 - ox, y1=t.y1 - oy, x2=t.x2 - ox, y2=t.y2 - oy) for t in tracks),
+        tuple((x - ox, y - oy, size) for x, y, size in vias), width, height, tuple(warnings),
     )  # fmt: skip
 
 

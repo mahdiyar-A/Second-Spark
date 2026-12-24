@@ -302,13 +302,15 @@ def test_notes_are_reworded_only_when_every_fact_stays(client, model):
     model(
         {
             "notes": [
-                t.replace("With no clues yet, start", "Start") if i == 0 else t.replace("1.5 A", "9 A")
+                t.replace("Before you give it power, measure", "First, measure")
+                if i == 0
+                else t.replace("1.5 A", "9 A")
                 for i, t in enumerate(texts)
             ]
         }
     )
     said = client.post(f"/api/boards/{USBC}/notes", json={"readings": []}).json()
-    assert said["source"] == "m1, then checked" and said["notes"][0]["text"].startswith("Start")
+    assert said["source"] == "m1, then checked" and said["notes"][0]["text"].startswith("First, measure")
     assert "9 A" not in json.dumps(said)
     assert [n["cites"] for n in said["notes"]] == [n["cites"] for n in plain["notes"]]
 

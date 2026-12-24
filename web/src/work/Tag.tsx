@@ -6,6 +6,7 @@ import { setHover } from '../board/hover'
 import { Figure } from '../suspects/Figure'
 import { Close } from '../ui/bits'
 import { healthyValue, lineOf, linesOf, sayValue, spotFor, type Focus, type LineRow } from './logic'
+import { CorrectIt } from './Correct'
 import css from './Tag.module.css'
 import type { Bench } from './useWork'
 
@@ -15,10 +16,11 @@ interface Props {
   onSpot: (id: string) => void
   onBreak: (part: string) => void
   onAsk: (at: Focus) => void
+  onMend: (part: string) => void
 }
 
 /** The tag on a string for whatever was picked: what it is, what it is joined to, and what a healthy one reads there. */
-export function Tag({ board, view, bench, at, dock, onFocus, onSpot, onBreak, onAsk }: Props) {
+export function Tag({ board, view, bench, at, dock, onFocus, onSpot, onBreak, onAsk, onMend }: Props) {
   const { spots, work, stick } = bench
   const box = useRef<HTMLElement>(null)
   const part = at.kind === 'part' ? board.parts.find((p) => p.ref === at.id) : undefined
@@ -70,6 +72,7 @@ export function Tag({ board, view, bench, at, dock, onFocus, onSpot, onBreak, on
         {part && rows.some((q) => (q.volts && !q.volts.sure) || (q.ohms && !q.ohms.sure)) && <p className={css.fine}>“About” means a chip can move this while a program runs.</p>}
         <div className={css.acts}>
           {best && <button className={css.type} onClick={() => onSpot(best.id)}>Type my reading</button>}
+          {part && <button onClick={() => onMend(part.ref)}>How do I fix this?</button>}
           {part && <button onClick={() => onBreak(part.ref)}>What if it fails?</button>}
           <button onClick={() => onAsk(at)}>Ask about it</button>
         </div>
@@ -79,6 +82,7 @@ export function Tag({ board, view, bench, at, dock, onFocus, onSpot, onBreak, on
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.blur() } }} />
           </label>
         ) : <button className={css.stick} onClick={() => setWriting(true)}>Stick a note on {part.ref}</button>)}
+        <CorrectIt board={board} spots={spots} at={at} className={css.stick} />
       </section>
     </>
   )
