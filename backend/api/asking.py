@@ -8,7 +8,9 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, StringConstraints
 
+from backend.ai import coach
 from backend.ai import mend as mending
+from backend.ai.health import health
 from backend.ai.lookup import answer as answering
 from backend.ai.lookup.board import desk_of
 from backend.ai.lookup.find import find
@@ -68,6 +70,11 @@ def _held(readings: list[Taken]) -> dict[str, float]:
 def _check(board_id: str, held: dict[str, float], symptoms: list[str]) -> dict:
     taken = [Taken(id=i, value=None if v == OL else v) for i, v in held.items()]
     return bench.check(board_id, Readings(readings=taken[-80:], symptoms=symptoms[:10]))
+
+
+@asking.get("/ai")
+def ai_health() -> dict:
+    return health(coach.get_router())
 
 
 @asking.post("/boards/{board_id}/ask")

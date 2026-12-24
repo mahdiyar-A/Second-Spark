@@ -26,6 +26,7 @@ import { Report } from './Report'
 import { Beads, StepsSheet } from './Steps'
 import { Tag } from './Tag'
 import { useWhatIf } from './useWhatIf'
+import { takeQuestion } from './linked'
 import { useWork } from './useWork'
 import { Break, Changed } from './WhatIf'
 import css from './Workbench.module.css'
@@ -171,6 +172,12 @@ export function Workbench({ board }: { board: BoardView }) {
   }
 
   const ready = bench.thread !== null
+  const first = useRef(ask)
+  useLayoutEffect(() => { first.current = ask })
+  useEffect(() => {
+    const q = ready ? takeQuestion() : ''
+    if (q) void first.current(q)
+  }, [ready])
   const wanted = ready && !tips
   useEffect(() => {
     if (!wanted) return

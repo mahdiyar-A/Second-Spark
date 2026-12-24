@@ -15,7 +15,7 @@ def _call(name: str, *args) -> dict | None:
         return None
     try:
         return found(*args)
-    except Exception:  # the game must go on whatever happens in there
+    except Exception:  # the repair must go on whatever happens in there
         log.exception("coach.%s failed", name)
         return None
 

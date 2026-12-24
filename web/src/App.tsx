@@ -246,7 +246,7 @@ function useTab() {
   }, [])
   useEffect(() => {
     if (asked || s.link !== 'ok' || !Object.keys(views).length) return
-    const [, kind, id, own] = /^#(case|play|board)=([\w-]+)(?:&board=(own-\w+))?$/.exec(location.hash) ?? []
+    const [, kind, id, own] = /^#(case|play|board)=([\w-]+)(?:&board=(own-\w+)|&ask=.*)?$/.exec(location.hash) ?? []
     setAsked(true)
     if (!id) return
     if (kind === 'play') return void play(id)

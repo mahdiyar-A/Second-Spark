@@ -44,7 +44,7 @@ DEFAULTS: dict[str, dict] = {
         "url": "https://api.groq.com/openai/v1",
         "keys": ("GROQ_API_KEY",),
         "models": ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"),
-        "small": ("openai/gpt-oss-20b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"),
+        "small": ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"),
         "extra": {"reasoning_effort": "low"},
     },
     "gemini": {
@@ -58,7 +58,7 @@ DEFAULTS: dict[str, dict] = {
         "url": "https://api.cerebras.ai/v1",
         "keys": ("CEREBRAS_API_KEY",),
         "models": ("gpt-oss-120b", "qwen-3.8-27b"),
-        "small": ("qwen-3.8-27b", "gpt-oss-120b"),
+        "small": ("gpt-oss-120b", "qwen-3.8-27b"),
         "extra": {"reasoning_effort": "low"},
     },
     "sambanova": {
@@ -72,13 +72,13 @@ DEFAULTS: dict[str, dict] = {
         "url": "https://integrate.api.nvidia.com/v1",
         "keys": ("NVIDIA_API_KEY",),
         "models": ("openai/gpt-oss-120b", "z-ai/glm-5.3-flash", "openai/gpt-oss-20b"),
-        "small": ("openai/gpt-oss-20b", "openai/gpt-oss-120b"),
+        "small": ("openai/gpt-oss-120b", "openai/gpt-oss-20b"),
         "extra": {},
     },
     "openrouter": {
         "url": "https://openrouter.ai/api/v1",
         "keys": ("OPENROUTER_API_KEY",),
-        "models": ("google/gemma-4-31b-it:free", "nvidia/nemotron-3.5-super-vl:free", "openrouter/free"),
+        "models": ("openai/gpt-oss-120b:free", "google/gemma-4-31b-it:free", "nvidia/nemotron-3.5-super-vl:free", "openrouter/free"),
         "extra": {"reasoning": {"effort": "low"}},
     },
     "ollama": {
@@ -99,8 +99,8 @@ DEFAULTS: dict[str, dict] = {
     "huggingface": {
         "url": "https://router.huggingface.co/v1",
         "keys": ("HF_TOKEN", "HUGGINGFACE_API_KEY"),
-        "models": ("deepseek-ai/DeepSeek-V4.1-Flash",),
-        "small": ("meta-llama/Llama-3.1-8B-Instruct", "deepseek-ai/DeepSeek-V4.1-Flash"),
+        "models": ("openai/gpt-oss-120b", "deepseek-ai/DeepSeek-V4.1-Flash"),
+        "small": ("openai/gpt-oss-120b", "meta-llama/Llama-3.1-8B-Instruct", "deepseek-ai/DeepSeek-V4.1-Flash"),
         "extra": {},
         "paid": True,
     },
