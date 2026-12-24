@@ -355,6 +355,15 @@ def _by_value(text: str, desk: Desk) -> list[str]:
     return found
 
 
+def _regulator_for(text: str, desk: Desk) -> list[str]:
+    """ "The 3.3 V regulator" is the one that makes 3.3 V, whatever is printed on another."""
+    m = re.search(r"(\d+(?:[.,]\d+)?)\s?V(?:olts?)?\s+(?:voltage\s+)?(?:regulator|ldo)\b", text, re.I)
+    if not m:
+        return []
+    volts = float(m[1].replace(",", "."))
+    return [r for r, x in desk.regs.items() if abs((desk.volts(x["out"]) or 0) - volts) < 0.06 * volts][:1]
+
+
 def stems(text: str) -> set[str]:
     words = re.findall(r"[a-z0-9]{2,}", text.lower())
     return {re.sub(r"(?:ing|ed|es|s)$", "", w)[:7] if len(w) > 3 else w for w in words if w not in _WEAK}
@@ -635,7 +644,7 @@ def understand(text: str, desk: Desk, part: str | None, net: str | None, history
         parts = _caps_at(desk, (m["a"] or m["b"]).lower().startswith("in"))
     if not parts and not unknown:
         rest = clean.replace(offer, " ") if offer else clean
-        parts = _by_value(rest, desk)
+        parts = _regulator_for(clean, desk) or _by_value(rest, desk)
         if not parts and not (nets and kind in ("on", "read", "path") and not re.search(r"\bregulator\b", clean, re.I)):
             parts, group = _by_role(clean, desk)
             # "the voltage on the reset line" names a line, not the reset button

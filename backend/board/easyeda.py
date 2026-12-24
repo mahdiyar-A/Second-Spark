@@ -50,8 +50,10 @@ def parse_easyeda(text: str, board_id: str, name: str = "") -> Board:
                     tracks += [Track(*a, *b, number(field[1]) * UNIT, SIDES[field[2]], field[3] or None)
                                for a, b in zip(points, points[1:], strict=False)]  # fmt: skip
             case "ARC" if field[2] == EDGE:
-                if m := re.match(r"M\s*([\d.\-]+)[ ,]+([\d.\-]+)\s*A.*?([\d.\-]+)[ ,]+([\d.\-]+)\s*$", field[4]):
-                    lines.append([(float(m[1]) * UNIT, float(m[2]) * UNIT), (float(m[3]) * UNIT, float(m[4]) * UNIT)])
+                start, _, bend = field[4].partition("A")
+                first, last = (re.findall(r"[\d.\-]+", s) for s in (start, bend))
+                if start.lstrip().startswith("M") and len(first) == 2 and len(last) > 3:
+                    lines.append([tuple(float(v) * UNIT for v in ends) for ends in (first, last[-2:])])
                     curved += 1
             case "CIRCLE" if field[5] == EDGE:
                 x, y, r = (number(v) * UNIT for v in field[1:4])

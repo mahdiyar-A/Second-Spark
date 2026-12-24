@@ -19,6 +19,7 @@ from backend.engine.model import OL
 from . import prompts
 from .board import Desk, Fact
 from .compose import MARK, Look, number, pick_modes
+from .plan import Plan
 from .understand import _nets, _refs
 
 SECONDS = 20.0
@@ -93,7 +94,7 @@ class Spoken:
     blocked: list[dict] = field(default_factory=list)
 
 
-def _run(look: Look, call: dict) -> bool:
+def run(look: Look, call: dict) -> bool:
     """One lookup a model asked for. Whatever it names is matched to this board, or nothing happens."""
     desk, tool = look.desk, str(call.get("tool", "")).lower()
     words = " ".join(str(call.get(k) or "") for k in ("ref", "name", "place", "words", "line", "part"))[:80]
@@ -179,7 +180,7 @@ class Checker:
         if re.search(
             r"\b(?:evidence|information)\b[^.]*\b(?:not|no)\b|\bnot\s+(?:specified|given|stated)\b", plain, re.I
         ):
-            out.append("The worked out answer does cover this. Say what it says.")
+            out.append("Do not say what is not known. Say what fits best and the reading that would settle it.")
         if over := self._too_much(plain):
             out.append(over)
         if not web and (off := self._misplaced(plain, rows)):
@@ -315,6 +316,7 @@ def speak(
     draft: str,
     case_id: str,
     collect: Callable[[], list[Fact]],
+    plan: Plan | None = None,
 ) -> Spoken | None:
     """An answer that passed every check, or None with the reasons kept. `draft` is what the rules would say."""
     until = router.new_deadline(seconds())
@@ -336,7 +338,8 @@ def speak(
     keys = {f.key: n for n, f in rows.items()}
     lead = MARK.sub(lambda m: f" [{keys[m[1]]}]" if m[1] in keys else "", draft)
     messages = prompts.answer(
-        question, history, f"{look.desk.facts['name']}. {look.desk.facts['blurb']}", [*said], web, lead
+        question, history, f"{look.desk.facts['name']}. {look.desk.facts['blurb']}", [*said], web, lead,
+        plan.wants if plan else None,
     )
     checker, blocked, tried, best = Checker(look, board_view), [], 0, ""
     source = ""
@@ -349,14 +352,14 @@ def speak(
         calls = [c for c in calls if isinstance(c, dict)][:4] if isinstance(calls, list) else []
         if not text and calls and turn < ROUNDS - 1:
             for call in calls:
-                _run(look, call)
+                run(look, call)
             said, web = fresh()
             messages = prompts.more(messages, str(reply.data)[:800], said, web, turn == ROUNDS - 2)
             continue
         source = reply.source
         pieces = [checker.support(checker.remark(s, rows), rows) for s in sentences(text)]
         found = [(s, checker.problems(s, {**rows, 0: direct})) for s in pieces]
-        if found and (against := checker.contradicts(text, direct.text)):
+        if found and not plan and (against := checker.contradicts(text, direct.text)):
             found = [(s, [against, *rs]) for s, rs in found]
         reasons = list(dict.fromkeys(r for _, rs in found for r in rs))
         good = " ".join(s for s, rs in found if not rs)

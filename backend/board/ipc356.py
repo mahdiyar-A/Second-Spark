@@ -36,6 +36,7 @@ def parse_ipc356(text: str, board_id: str, name: str = "") -> Board:
                 most_side = max(most_side, int(m["side"]))
             else:
                 unread += 1
+    seen = set()
     for m in records:
         net, ref, pin = m["net"].strip(), m["ref"].strip(), m["pin"].strip()
         net = None if net in ("", "N/C", "NC") else renamed.get(net, net)
@@ -49,8 +50,9 @@ def parse_ipc356(text: str, board_id: str, name: str = "") -> Board:
             continue
         side = "both" if m["op"] == "317" and m["side"] == "00" else "back" if int(m["side"]) > 1 else "front"
         here = pads.setdefault(ref, [])
-        if any(p.number == pin and abs(p.x - x) < 0.01 and abs(p.y - y) < 0.01 for p in here):
+        if (spot := (ref, pin, round(x, 2), round(y, 2))) in seen:
             continue
+        seen.add(spot)
         here.append(
             Pad(pin, net, x, y, w, h, -float((m["turn"] or "").strip() or 0), "circle" if h == w else "rect", side)
         )

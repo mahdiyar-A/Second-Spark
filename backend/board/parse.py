@@ -10,6 +10,7 @@ from pathlib import Path
 from backend.board.sexpr import SexprError, child, children, parse, value
 
 MAX_BYTES = 10_000_000
+FARTHEST = 1e5  # millimetres; no board is a hundred metres long
 
 
 class BoardError(ValueError):
@@ -275,12 +276,19 @@ def assemble(
         x1, y1, x2, y2 = part.bbox
         return replace(part, x=part.x - ox, y=part.y - oy, pads=pads, bbox=(x1 - ox, y1 - oy, x2 - ox, y2 - oy))
 
+    numbers = [*xs, *ys, *(v for via in vias for v in via)]
+    numbers += [v for t in tracks for v in (t.x1, t.y1, t.x2, t.y2, t.width)]
+    for part in parts.values():
+        numbers += [part.x, part.y, *part.bbox, *(v for p in part.pads for v in (p.x, p.y, p.w, p.h, p.angle))]
+    if not all(abs(v) < FARTHEST for v in numbers):  # also false for a number that is not one
+        raise BoardError("A position or a size in this file is not a real number, so the board cannot be drawn.")
+
     parts = {ref: moved(parts[ref]) for ref in sorted(parts)}
-    nets: dict[str, list[tuple[str, str]]] = {}
+    nets: dict[str, dict[tuple[str, str], None]] = {}  # the pins in order, each once
     for part in parts.values():
         for pad in part.pads:
-            if pad.net and (part.ref, pad.number) not in nets.setdefault(pad.net, []):
-                nets[pad.net].append((part.ref, pad.number))
+            if pad.net:
+                nets.setdefault(pad.net, {})[(part.ref, pad.number)] = None
     return Board(
         board_id, name or board_id, parts, {k: tuple(v) for k, v in nets.items()},
         tuple(tuple((x - ox, y - oy) for x, y in line) for line in lines),

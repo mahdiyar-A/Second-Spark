@@ -97,11 +97,8 @@ SAMPLES = {
 }
 
 
-def each(**bugs: str):
-    """Every format. A bug that is known is named here, and the test says so the day it is mended."""
-    return pytest.mark.parametrize("kind", [
-        pytest.param(k, marks=pytest.mark.xfail(strict=True, reason=bugs[k])) if k in bugs else k for k in SAMPLES
-    ])  # fmt: skip
+def each():
+    return pytest.mark.parametrize("kind", SAMPLES)
 
 
 
@@ -164,13 +161,7 @@ def test_cut_short(kind):
 NASTY = ("1e308", "-1e308", "1e999", "nan", "inf", "-", "", "abc", "9" * 400, "-5", "0", "1.5", "\u0663", "1_0")
 
 
-@each(
-    kicad="a 1e308 arc escapes as ValueError, a 1e308 circle gives infinite points",
-    eagle="huge wire ends that bend give points that are not finite",
-    easyeda="inf, nan and 1e999 are taken as coordinates",
-    brd="a very long number escapes as OverflowError",
-    bvr="inf, nan and 1e308 are taken as coordinates",
-)
+@each()
 def test_every_number_replaced(kind):
     """Each number of the file in turn becomes something it should not be."""
     text, _ = SAMPLES[kind]
@@ -194,14 +185,14 @@ def test_every_line_doubled_or_dropped(kind):
     every((f"no line {i}", "\n".join(rows[:i] + rows[i + 1 :])) for i in range(len(rows)))
 
 
-@each(kicad="a leading byte order mark is refused", easyeda="a leading byte order mark is refused")
+@each()
 def test_a_leading_mark(kind):
     text, _ = SAMPLES[kind]
     board = read("\ufeff" + text)
     assert board and board.nets == read(text).nets
 
 
-@each(ipc356="the old line end, a lone CR, is not recognised")
+@each()
 def test_line_ends(kind):
     text, _ = SAMPLES[kind]
     for other in ("\n\n" + text, text.replace("\n", "\r\n"), text.replace("\n", "\r")):
@@ -256,7 +247,7 @@ TWICE = {
 
 
 @pytest.mark.parametrize("kind", [
-    "kicad", "easyeda", pytest.param("eagle", marks=pytest.mark.xfail(strict=True, reason="the last one wins, unsaid")),
+    "kicad", "easyeda", "eagle",
 ])  # fmt: skip
 def test_two_parts_of_the_same_name_are_pointed_out(kind):
     assert any("both called R1" in w for w in read(TWICE[kind]()).warnings)
@@ -328,14 +319,6 @@ HEAVY = {
 }  # fmt: skip
 
 
-SLOW = {
-    "easyeda arc digits": "the arc pattern in easyeda.py retries from every digit, so time grows with the square",
-    "ipc 8000 pads on one part": "each pad is compared with all pads before it in ipc356.py",
-}
-
-
-@pytest.mark.parametrize("kind", [
-    pytest.param(k, marks=pytest.mark.xfail(strict=True, reason=SLOW[k])) if k in SLOW else k for k in HEAVY
-])  # fmt: skip
+@pytest.mark.parametrize("kind", HEAVY)
 def test_large_or_deep_files_do_not_hang(kind):
-    read(HEAVY[kind](), 1 if kind in SLOW else 5)  # about 5 s today; a few hundredths once mended
+    read(HEAVY[kind](), 5)

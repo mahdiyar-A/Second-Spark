@@ -78,7 +78,7 @@ export function Leads({ board }: { board: BoardView }) {
         const from = jack(name)
         w.rope ??= new Rope(18, tail, from)
         let busy = 0
-        for (let i = still() ? 60 : 2; i > 0; i--) busy = w.rope.step(tail, from, name === 'red' ? 34 : 60)
+        for (let i = still() ? 60 : 2; i > 0; i--) busy = w.rope.step(tail, from, name === 'red' ? 34 : innerHeight < 800 ? 14 : 60)
         if (busy > 0.75) moving = true
         const d = w.rope.path
         el.wire?.setAttribute('d', d)

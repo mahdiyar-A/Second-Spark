@@ -236,6 +236,9 @@ def parse_eagle(text: str, board_id: str, name: str = "") -> Board:
         spot = _Spot(element)
         lines += [[spot(x, y) for x, y in line] for line in _edges(package)]
         ref = element.get("name", "")
+        if ref in parts:
+            warnings.append(f"Two parts are both called {ref}; only the first is used.")
+            continue
         part = _part(element, package, joined.get(ref, {}))
         if part is not None:
             parts[ref] = part

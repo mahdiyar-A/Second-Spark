@@ -23,7 +23,7 @@ def preds():
 def test_the_engine_never_imports_the_language_side_or_the_network():
     folder = Path(backend.engine.__file__).parent
     for file in [*folder.glob("*.py"), *(folder.parent / "board").glob("*.py")]:
-        for node in ast.walk(ast.parse(file.read_text())):
+        for node in ast.walk(ast.parse(file.read_text(encoding="utf-8"))):
             names = [a.name for a in node.names] if isinstance(node, ast.Import) else (
                 [node.module or ""] if isinstance(node, ast.ImportFrom) else [])  # fmt: skip
             for name in names:

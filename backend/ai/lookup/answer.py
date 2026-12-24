@@ -16,6 +16,7 @@ from backend.engine.hypotheses import Predictions
 from backend.engine.model import OL
 
 from . import agent, outside
+from . import plan as planning
 from .board import Desk, Fact, desk_of
 from .compose import OFF_TOPIC, Look, cite, compose, follow, gather, number
 from .everyday import everyday, known
@@ -101,26 +102,31 @@ def answer(
     )
     if (readings or symptoms) and not asked.parts and not asked.nets and (asked.off_topic and _MINE.search(text)):
         asked.kind, asked.off_topic = "next", False  # "is this right?" is about what they just measured
-    if asked.off_topic and not known(text):
+    router, plan = coach.get_router(), None
+    held = {**(readings or {}), **asked.readings}
+    if router.available and not ordered and planning.unsure(asked, desk) and len(text.split()) > 2 and _may_call():
+        plan = planning.make(asked, desk, router, list(history), budget(desk.model.id))
+        asked.off_topic = not plan.about if plan else asked.off_topic
+    if asked.off_topic and (plan or not known(text)):
         if len(text.split()) <= 2 and re.match(r"\W*(?:why|how|what|when|where|really|and|so)\b", text, re.I):
             return _fixed(
                 "Which part, line or reading do you mean? Name it, or tap it on the board, and ask again.",
                 _starters(desk),
             )
         return _fixed(OFF_TOPIC, _starters(desk))
-    held = {**(readings or {}), **asked.readings}
-    seen = list(symptoms)
+    seen = list(dict.fromkeys([*symptoms, *(plan.signs if plan else [])]))
     if asked.kind == "next" or (asked.kind == "off" and not asked.readings):
         listed = [{"id": k, "label": s["label"]} for k, s in desk.model.symptoms.items()]
         seen += [s for s in offline.match_symptoms(text, listed) if s not in seen]
     look = Look(desk, asked, held, check(held, seen) if held or seen else {})
 
     job = _search(look) if web else None
-    router = coach.get_router()
     draft = _draft(look)
     if router.available and not ordered and _may_call():
         gather(look)
-        spoken = _with_model(look, router, board_view, list(history), draft, lambda: _pages(job, 3.5))
+        for call in plan.look if plan else []:
+            agent.run(look, call)
+        spoken = _with_model(look, router, board_view, list(history), draft, lambda: _pages(job, 3.5), plan)
         if spoken and spoken.text:
             body, cites = number(spoken.text, look.facts)
             return _finish(
@@ -147,9 +153,9 @@ def _draft(look: Look) -> str:
     return everyday(look) or compose(look)
 
 
-def _with_model(look: Look, router, board_view: dict, history: list, draft: str, collect) -> agent.Spoken | None:
+def _with_model(look: Look, router, board_view: dict, history: list, draft: str, collect, plan) -> agent.Spoken | None:
     try:
-        return agent.speak(look, router, board_view, history, draft, budget(look.desk.model.id), collect)
+        return agent.speak(look, router, board_view, history, draft, budget(look.desk.model.id), collect, plan)
     except Exception:  # noqa: BLE001 - the rules can always answer
         log.exception("the model path failed")
         return None

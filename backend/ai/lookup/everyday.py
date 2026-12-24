@@ -8,6 +8,7 @@ from backend.engine import safety
 from backend.engine.draft import ohms_of
 
 from .board import amount, capital, farads, lower, names, watts
+from .complaints import complaint, matches
 from .compose import Look, cite, good, job
 
 
@@ -277,13 +278,15 @@ _ASKED = tuple(
 
 
 def known(text: str) -> bool:
-    return any(p.search(text) for p, _ in _ASKED)
+    return matches(text) or any(p.search(text) for p, _ in _ASKED)
 
 
 def everyday(look: Look) -> str:
     """The answer to one of these questions, or an empty string when it is about something else after all."""
     if look.asked.readings or look.asked.kind == "swap" and look.asked.value:
         return ""
+    if said := complaint(look):
+        return said
     for pattern, say in _ASKED:
         if pattern.search(look.asked.text) and (text := say(look)):
             return text

@@ -44,7 +44,7 @@ DEFAULTS: dict[str, dict] = {
         "url": "https://api.groq.com/openai/v1",
         "keys": ("GROQ_API_KEY",),
         "models": ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"),
-        "small": ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"),
+        "small": ("openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"),  # each has its own free limit
         "extra": {"reasoning_effort": "low"},
     },
     "gemini": {

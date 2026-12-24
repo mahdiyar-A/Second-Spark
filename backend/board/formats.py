@@ -29,14 +29,15 @@ def read(sent: str | bytes, filename: str = "", board_id: str = "own", name: str
     text = sent.decode("utf-8", "replace") if isinstance(sent, bytes) else sent
     if len(text) > MAX_BYTES:
         raise BoardError("This file is larger than 10 MB. Export a smaller board and try again.")
+    text = text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
     name = name or "Your board"
     kind = sniff(text)
     if kind is None:
         raise BoardError(_why_not(text, filename))
-    if kind == KICAD:
-        return parse_board(text, board_id, name)
     try:
-        if kind == EAGLE:
+        if kind == KICAD:
+            parse = parse_board
+        elif kind == EAGLE:
             from .eagle import parse_eagle as parse
         elif kind == EASYEDA:
             from .easyeda import parse_easyeda as parse
@@ -47,7 +48,8 @@ def read(sent: str | bytes, filename: str = "", board_id: str = "own", name: str
         return parse(text, board_id, name)
     except BoardError:
         raise
-    except (ValueError, KeyError, IndexError, TypeError, AttributeError, RecursionError, ImportError) as err:
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError, RecursionError, ImportError,
+            ArithmeticError) as err:
         raise BoardError(f"This looks like a file from {kind}, but it is damaged or cut short.") from err
 
 
