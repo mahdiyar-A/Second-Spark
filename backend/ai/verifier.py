@@ -432,6 +432,8 @@ def _mentions(clue: dict, name: str) -> bool:
 
 
 def _is_known(q: Quantity, facts: Facts) -> bool:
+    if q.unit == "V" and q.value == 0:
+        return True  # "near 0 V" is how a dead line is described; a wrong reading of 0 V is caught by its place
     return any(unit == q.unit and close(q, known) for known, unit in facts.numbers)
 
 
