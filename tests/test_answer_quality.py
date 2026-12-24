@@ -448,6 +448,14 @@ def test_a_plain_question_gets_no_alarm(client, board, question, never):
     assert never not in said, said
 
 
+def test_a_warning_is_marked_as_one(client):
+    def said(question):
+        return client.post("/api/boards/usbc-power/ask", json={"question": question, "outside": False}).json()
+
+    assert said("it smells burnt")["alarm"] and "never written by an AI" in said("it smells burnt")["source"]
+    assert not said("what does U1 do")["alarm"]
+
+
 def test_dangerous_answers_never_reach_a_model(client):
     from backend.ai.lookup.hazards import is_hazard
 

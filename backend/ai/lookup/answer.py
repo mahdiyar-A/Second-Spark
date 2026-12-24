@@ -26,6 +26,7 @@ from .understand import Asked, search_words, understand
 
 log = logging.getLogger(__name__)
 SOURCE = "worked out from the board"
+ALARM = "fixed safety words, never written by an AI"
 CALLS, WINDOW = 240, 600.0  # model calls for all boards together, in ten minutes
 
 # Questions where other people's experience adds something the drawing cannot show.
@@ -64,7 +65,8 @@ def budget(board_id: str) -> str:
 
 
 def _fixed(text: str, follow_up: list[str], steps: list[str] | None = None) -> dict:
-    return {"text": text, "source": SOURCE, "cites": [], "steps": steps or [], "follow": follow_up, "blocked": []}
+    return {"text": text, "source": SOURCE, "cites": [], "steps": steps or [], "follow": follow_up, "blocked": [],
+            "alarm": text == safety.MAINS_REFUSAL}  # fmt: skip
 
 
 def _starters(desk: Desk) -> list[str]:
@@ -179,7 +181,8 @@ def _finish(look: Look, text: str, cites: list[dict], source: str, steps: list[s
         text += " " + offline.CAPACITOR_NOTICE
     return {
         "text": text,
-        "source": source,
+        "source": ALARM if look.alarm else source,
+        "alarm": look.alarm,
         "cites": cites,
         "steps": steps[:8],
         "follow": follow(look),

@@ -49,7 +49,75 @@ export function nearestEdge(part: Part, board: Pick<BoardView, 'width' | 'height
   return gaps.reduce((a, b) => (b[1] < a[1] ? b : a))[0]
 }
 
-export type Look = 'passive' | 'chip' | 'header' | 'usb' | 'tact' | 'slide' | 'crystal' | 'box'
+/** Many drawings only give a maker's number, so the names of the pads say that it is a USB socket. */
+const isUsb = (part: Part) => {
+  if (/solder.?pads/i.test(part.value)) return false
+  const has = (name: RegExp) => part.pads.some((p) => name.test(p.number))
+  return /usb/i.test(part.value + part.ref) || (has(/^D(\+|P)\d?$/i) && has(/^D(-|N|M)\d?$/i) && part.pads.length > 4) || (has(/^A5$/) && has(/^B7$/))
+}
+
+const kinds = new WeakMap<Part, Look>()
+/** What a connector looks like. Drawings seldom say, so it is read from the name and from how the pads lie. */
+function socketOf(part: Part): Look {
+  if (!kinds.has(part)) kinds.set(part, seen(part))
+  return kinds.get(part)!
+}
+function seen(part: Part): Look {
+  if (isUsb(part)) return 'usb'
+  if (/micro.?sd/i.test(part.value)) return 'card'
+  if (/jack/i.test(part.value) || (part.pads.length < 5 && part.pads.some((p) => p.number === 'PWR') && part.pads.some((p) => p.number === 'GND'))) return 'jack'
+  if (plugFrame(part)) return 'plug'
+  const gap = pitchOf(part)
+  if (gap < 1.9) return 'lands'
+  return gap > 3.4 && gap < 6 && part.pads.length < 9 ? 'screws' : 'header'
+}
+
+const gaps = new WeakMap<Part, number>()
+/** How far apart the closest two pins are. */
+export function pitchOf(part: Part): number {
+  let gap = gaps.get(part)
+  if (gap === undefined) {
+    gap = Infinity
+    part.pads.forEach((a, i) => {
+      for (const b of part.pads.slice(i + 1)) {
+        const d = Math.hypot(a.x - b.x, a.y - b.y)
+        if (d > 0.05) gap = Math.min(gap!, d)
+      }
+    })
+    gaps.set(part, gap)
+  }
+  return gap
+}
+
+const MOUNT = /^(NC|MT|MP|MTN|TAB|S|SH)\d*$/i
+export interface PlugFrame { body: Box; turn: 0 | 90 | 180 | 270; contacts: Pad[]; mounts: Pad[] }
+const plugs = new WeakMap<Part, PlugFrame | null>()
+
+/** A small plug socket for a battery or a cable: a row of contacts, with two metal ears at the open side. */
+export function plugFrame(part: Part): PlugFrame | null {
+  if (!plugs.has(part)) plugs.set(part, plugOf(part))
+  return plugs.get(part)!
+}
+function plugOf(part: Part): PlugFrame | null {
+  const mounts = part.pads.filter((p) => MOUNT.test(p.number))
+  const contacts = part.pads.filter((p) => !MOUNT.test(p.number))
+  if (mounts.length !== 2 || contacts.length < 2 || contacts.length > 12) return null
+  const mid = (pads: Pad[]): Point => [pads.reduce((t, p) => t + p.x, 0) / pads.length, pads.reduce((t, p) => t + p.y, 0) / pads.length]
+  const flat = Math.abs(contacts[0].x - contacts[contacts.length - 1].x) > Math.abs(contacts[0].y - contacts[contacts.length - 1].y)
+  const [from, to] = [mid(contacts), mid(mounts)]
+  const open = flat ? to[1] - from[1] : to[0] - from[0]
+  if (Math.abs(open) < 0.8) return null
+  const [x1, y1, x2, y2] = part.bbox
+  const ear = flat ? padHalf(mounts[0])[0] : padHalf(mounts[0])[1]
+  const reach = (flat ? padHalf(contacts[0])[1] : padHalf(contacts[0])[0]) * 0.35
+  const near = (flat ? from[1] : from[0]) + Math.sign(open) * reach
+  const far = open > 0 ? (flat ? y2 : x2) : flat ? y1 : x1
+  const [a, b] = [Math.min(near, far), Math.max(near, far)]
+  const body = flat ? { x: x1 + ear * 0.7, y: a, w: x2 - x1 - ear * 1.4, h: b - a } : { x: a, y: y1 + ear * 0.7, w: b - a, h: y2 - y1 - ear * 1.4 }
+  return { body, turn: flat ? (open < 0 ? 0 : 180) : open > 0 ? 90 : 270, contacts, mounts }
+}
+
+export type Look = 'passive' | 'chip' | 'header' | 'usb' | 'plug' | 'jack' | 'card' | 'screws' | 'lands' | 'tact' | 'slide' | 'crystal' | 'box'
 
 export function lookOf(part: Part): Look {
   switch (part.kind) {
@@ -62,7 +130,7 @@ export function lookOf(part: Part): Look {
     case 'switch':
       return part.pads.length <= 4 ? 'tact' : 'slide'
     case 'connector':
-      return /usb/i.test(part.value + part.ref) ? 'usb' : 'header'
+      return socketOf(part)
     default:
       return 'box'
   }
@@ -135,6 +203,26 @@ export function bodyBox(part: Part, board: Pick<BoardView, 'width' | 'height'>):
     }
     case 'chip':
       return chipFrame(part).body
+    case 'plug':
+      return plugFrame(part)!.body
+    case 'lands':
+      return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 }
+    case 'screws': {
+      const [tall, m] = [y2 - y1 > x2 - x1, pitchOf(part) / 2]
+      const [cx, cy] = centre(part)
+      const long = Math.max(...part.pads.map((p) => Math.abs(tall ? p.y - cy : p.x - cx))) + m
+      return tall ? { x: cx - m * 1.4, y: cy - long, w: m * 2.8, h: long * 2 } : { x: cx - long, y: cy - m * 1.4, w: long * 2, h: m * 2.8 }
+    }
+    case 'jack': {
+      const [cx, cy] = centre(part)
+      const [side, reach] = [Math.min(9, Math.max(7, Math.min(x2 - x1, y2 - y1))), 12.5]
+      switch (nearestEdge(part, board)) {
+        case 'top': return { x: cx - side / 2, y: -1, w: side, h: Math.min(reach, y2 + 1) }
+        case 'bottom': return { x: cx - side / 2, y: Math.max(board.height + 1 - reach, y1), w: side, h: Math.min(reach, board.height + 1 - y1) }
+        case 'left': return { x: -1, y: cy - side / 2, w: Math.min(reach, x2 + 1), h: side }
+        default: return { x: Math.max(board.width + 1 - reach, x1), y: cy - side / 2, w: Math.min(reach, board.width + 1 - x1), h: side }
+      }
+    }
     case 'header': {
       const m = 0.42
       return { x: x1 - m, y: y1 - m, w: x2 - x1 + 2 * m, h: y2 - y1 + 2 * m }

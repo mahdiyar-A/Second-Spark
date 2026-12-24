@@ -50,18 +50,25 @@ export function Tips({ board, tips, onFly, onDrop }: { board: BoardView; tips: N
 const sayAuthor = (source: string) => { const text = writtenBy(source); return text.charAt(0).toUpperCase() + text.slice(1) }
 
 /** Questions in handwriting, answers typed on slips, in the order they were asked. */
-export function Notebook({ board, talks, asking, problem, onFly, onAsk }: {
-  board: BoardView; talks: Talk[]; asking: string | null; problem: string; onFly: (cite: Cite) => void; onAsk: (q: string) => void
+export function Notebook({ board, pinned, talks, asking, problem, onFly, onAsk }: {
+  board: BoardView; pinned: boolean; talks: Talk[]; asking: string | null; problem: string; onFly: (cite: Cite) => void; onAsk: (q: string) => void
 }) {
   const end = useRef<HTMLDivElement>(null)
   const count = useRef(talks.length)
+  const fresh = useRef(false)
   useEffect(() => {
     if (!asking && talks.length <= count.current) { count.current = talks.length; return }
     count.current = talks.length
+    fresh.current = true
     const pages = end.current?.querySelectorAll('article')
     const [last, page] = [pages?.[pages.length - 1], end.current?.parentElement] // only the notebook page moves, never the bench behind it
     if (last && page) page.scrollTo({ top: page.scrollTop + last.getBoundingClientRect().top - page.getBoundingClientRect().top - 34, behavior: still() ? 'auto' : 'smooth' })
   }, [talks.length, asking])
+  useEffect(() => { // notes that arrive after an answer are pinned above it, so bring the answer back
+    const page = end.current?.parentElement
+    const last = end.current?.querySelector('article:last-of-type')
+    if (pinned && fresh.current && last && page && page.scrollTop < 40) page.scrollTo({ top: last.getBoundingClientRect().top - page.getBoundingClientRect().top - 34 })
+  }, [pinned])
   return (
     <div ref={end} className={css.pages} aria-live="polite">
       {talks.map((t, i) => (
@@ -81,7 +88,8 @@ function Reply({ board, talk, onFly, onAsk, last }: { board: BoardView; talk: Ta
   const web = answer.cites.filter((c) => safeUrl(c.url) && c.kind === 'web')
   const rest = answer.cites.filter((c) => !web.includes(c))
   return (
-    <div className={css.slip}>
+    <div className={css.slip} data-alarm={answer.alarm || undefined}>
+      {answer.alarm && <strong className={css.alarm}><svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 1.500 23 20.500H1Z" /><path d="M12 8v6M12 16.500v1" /></svg>Safety first</strong>}
       {answer.text.split(/\n+/).filter((q) => q.trim()).map((q, i) => <p key={i}><Stamped board={board} text={q} cites={answer.cites} onFly={onFly} /></p>)}
       {answer.blocked.map((b, i) => <p key={i} className={css.struck}><s>{b.text}</s> <u>struck out</u> {b.reasons.join(' ')}</p>)}
       {rest.length > 0 && (

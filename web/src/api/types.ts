@@ -177,6 +177,7 @@ export interface Question { question: string; history?: Asked[]; readings?: Take
 export interface Answer {
   text: string; source: string; cites: Cite[]; steps: string[]; follow: string[]
   blocked: Coach['blocked']
+  alarm?: boolean // a fixed warning about something dangerous
 }
 /* Mending one part. Texts carry [1] marks that point into `cites`. */
 export type ToolId = 'iron' | 'hot_air' | 'tweezers' | 'braid' | 'multimeter' | 'bench_supply'

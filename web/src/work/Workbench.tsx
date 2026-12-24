@@ -297,7 +297,7 @@ export function Workbench({ board }: { board: BoardView }) {
                   <>
                     {tips && <Tips board={board} tips={tips} onFly={fly} onDrop={(i) => setTips({ ...tips, notes: tips.notes.filter((_, k) => k !== i) })} />}
                     {!work.questions.length && !asking && !problem && !tips?.notes.length && <p className={css.empty}>Ask in plain words. The answer is worked out from this board’s own design, its circuit and your readings, and every claim has a number you can press to see it on the board.</p>}
-                    <Notebook board={board} talks={work.questions} asking={asking} problem={problem} onFly={fly} onAsk={(q) => void ask(q)} />
+                    <Notebook board={board} pinned={!!tips} talks={work.questions} asking={asking} problem={problem} onFly={fly} onAsk={(q) => void ask(q)} />
                     {!work.questions.length && !asking && spots.length > 0 && <Follow list={ideas(board, work.symptoms, checked)} onAsk={(q) => void ask(q)} label="Questions to start with" />}
                   </>
                 )}

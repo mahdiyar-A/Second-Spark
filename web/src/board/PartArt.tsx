@@ -1,6 +1,6 @@
 import { memo } from 'react'
 import type { BoardView, Part } from '../api/types'
-import { bodyBox, centre, chipFrame, lookOf, marking, nearestEdge, padHalf, passiveFrame, type Box } from './geometry'
+import { bodyBox, centre, chipFrame, lookOf, marking, nearestEdge, padHalf, passiveFrame, pitchOf, plugFrame, type Box } from './geometry'
 
 type Frame = Pick<BoardView, 'width' | 'height'>
 
@@ -114,8 +114,7 @@ function Chip({ part }: { part: Part }) {
 const splitName = (v: string) => (v.length > 9 ? [v.slice(0, Math.ceil(v.length / 2) + 1), v.slice(Math.ceil(v.length / 2) + 1)] : [v])
 
 function Header({ part }: { part: Part }) {
-  const pitch = part.pads.length > 1 ? Math.max(Math.abs(part.pads[1].x - part.pads[0].x), Math.abs(part.pads[1].y - part.pads[0].y)) : 2.54
-  const h = pitch / 2
+  const h = Math.min(pitchOf(part), 2.54) / 2
   const c = h * 0.28
   return (
     <g>
@@ -155,6 +154,88 @@ function Usb({ part, board }: { part: Part; board: Frame }) {
         </g>
       ))}
       <path d={`M${-w * 0.42} ${-h * 0.28}V${h * 0.36}`} stroke="#fff" strokeWidth="0.2" opacity="0.5" strokeLinecap="round" />
+    </g>
+  )
+}
+
+/** The socket of a battery or a sensor cable, open towards the edge of the board. */
+function Plug({ part }: { part: Part }) {
+  const { body: b, turn, contacts, mounts } = plugFrame(part)!
+  const [w, h] = turn % 180 ? [b.h, b.w] : [b.w, b.h]
+  const pale = contacts.length < 4
+  const c = pale ? { side: '#cfc6ae', top: '#f1ebd9', edge: '#fffdf3', line: '#a69c80', deep: '#5d553f' } : { side: '#15191b', top: '#2b3236', edge: '#66727a', line: '#0b0d0e', deep: '#050607' }
+  const step = w / (contacts.length + 1)
+  return (
+    <g>
+      {[...contacts, ...mounts].map((p, i) => {
+        const [hx, hy] = padHalf(p)
+        return <Rect key={i} b={{ x: p.x - hx * 0.72, y: p.y - hy * 0.8, w: hx * 1.44, h: hy * 1.6 }} r={0.08} fill="url(#tin)" />
+      })}
+      <g transform={`translate(${b.x + b.w / 2} ${b.y + b.h / 2}) rotate(${turn})`}>
+        <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={h * 0.04} fill={c.side} />
+        <rect x={-w / 2 + w * 0.02} y={-h / 2 + h * 0.03} width={w * 0.96} height={h * 0.9} rx={h * 0.03} fill={c.top} />
+        <path d={`M${-w * 0.47} ${h * 0.4}V${-h * 0.45}H${w * 0.47}`} fill="none" stroke={c.edge} strokeWidth={h * 0.018} opacity="0.8" />
+        <path d={`M${-w * 0.36} ${-h / 2}V${-h * 0.12}H${w * 0.36}V${-h / 2}`} fill={c.deep} stroke={c.line} strokeWidth={h * 0.015} />
+        {contacts.map((_, i) => <rect key={i} x={-w / 2 + step * (i + 1) - w * 0.018} y={-h * 0.44} width={w * 0.036} height={h * 0.3} fill="url(#gold)" />)}
+        {[-1, 1].map((s) => <path key={s} d={`M${s * w * 0.42} ${-h / 2}v${h * 0.26}`} stroke={c.line} strokeWidth={w * 0.03} />)}
+        <path d={`M${-w * 0.4} ${h * 0.18}H${w * 0.4}`} stroke={c.line} strokeWidth={h * 0.014} opacity="0.7" />
+      </g>
+    </g>
+  )
+}
+
+const Pads = ({ part, grow = 1 }: { part: Part; grow?: number }) => part.pads.map((p, i) => {
+  const [hx, hy] = padHalf(p)
+  return <Rect key={i} b={{ x: p.x - hx * 0.8 * grow, y: p.y - hy * 0.8 * grow, w: hx * 1.6 * grow, h: hy * 1.6 * grow }} r={Math.min(hx, hy) * 0.4} fill="url(#tin)" />
+})
+
+/** The round power socket, with its hole to the edge of the board. */
+function Jack({ part, board }: { part: Part; board: Frame }) {
+  const b = bodyBox(part, board)
+  const turn = { top: 0, right: 90, bottom: 180, left: 270 }[nearestEdge(part, board)]
+  const [w, h] = turn % 180 ? [b.h, b.w] : [b.w, b.h]
+  return (
+    <g>
+      <Pads part={part} />
+      <g transform={`translate(${b.x + b.w / 2} ${b.y + b.h / 2}) rotate(${turn})`}>
+        <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="0.4" fill="url(#epoxy)" />
+        <rect x={-w / 2} y={-h / 2} width={w} height={h * 0.26} rx="0.4" fill="#0f1214" />
+        <path d={`M${-w * 0.45} ${h * 0.46}V${-h * 0.2}H${w * 0.45}V${h * 0.46}`} fill="none" stroke="#5c656b" strokeWidth="0.09" />
+        <path d={`M${-w * 0.36} ${h * 0.44}V${-h * 0.1}A${w * 0.36} ${w * 0.2} 0 0 1 ${w * 0.36} ${-h * 0.1}V${h * 0.44}Z`} fill="#22282b" stroke="#454e53" strokeWidth="0.07" />
+        <path d={`M${-w * 0.2} ${h * 0.36}V0`} stroke="#8a969c" strokeWidth="0.22" opacity="0.45" strokeLinecap="round" />
+        <rect x={-w * 0.07} y={-h / 2 + 0.2} width={w * 0.14} height={h * 0.2} fill="url(#gold)" />
+      </g>
+    </g>
+  )
+}
+
+function Card({ part, board }: { part: Part; board: Frame }) {
+  const b = bodyBox(part, board)
+  const m = Math.min(b.w, b.h)
+  return (
+    <g>
+      <Pads part={part} />
+      <Rect b={b} r={0.3} fill="url(#steel)" stroke="#6d797e" strokeWidth={0.08} />
+      <Rect b={{ x: b.x + m * 0.07, y: b.y + m * 0.07, w: b.w - m * 0.14, h: b.h - m * 0.14 }} r={0.2} fill="none" stroke="#f3f6f6" strokeWidth={0.07} />
+      <text x={b.x + b.w / 2} y={b.y + b.h / 2 + m * 0.05} fontSize={m * 0.14} textAnchor="middle" fill="#4c585d" className="laser">microSD</text>
+    </g>
+  )
+}
+
+function Screws({ part, board }: { part: Part; board: Frame }) {
+  const b = bodyBox(part, board)
+  const r = pitchOf(part) * 0.32
+  return (
+    <g>
+      <Rect b={b} r={0.25} fill="#1f6b4a" />
+      <Rect b={{ x: b.x + 0.2, y: b.y + 0.2, w: b.w - 0.4, h: b.h - 0.55 }} r={0.2} fill="#2f8a62" />
+      {part.pads.map((p, i) => (
+        <g key={i} transform={`translate(${p.x} ${p.y}) rotate(${24 + i * 37})`}>
+          <circle r={r * 1.2} fill="#0f3a28" />
+          <circle r={r} fill="url(#steel)" stroke="#6d797e" strokeWidth="0.07" />
+          <path d={`M${-r * 0.8} 0H${r * 0.8}`} stroke="#4d585d" strokeWidth={r * 0.26} />
+        </g>
+      ))}
     </g>
   )
 }
@@ -225,6 +306,11 @@ export const PartArt = memo(function PartArt({ part, board }: { part: Part; boar
     case 'chip': return <Chip part={part} />
     case 'header': return <Header part={part} />
     case 'usb': return <Usb part={part} board={board} />
+    case 'plug': return <Plug part={part} />
+    case 'jack': return <Jack part={part} board={board} />
+    case 'card': return <Card part={part} board={board} />
+    case 'screws': return <Screws part={part} board={board} />
+    case 'lands': return <g><Pads part={part} grow={1.15} /></g>
     case 'tact': return <Tact part={part} board={board} />
     case 'slide': return <Slide part={part} board={board} />
     case 'crystal': return <Crystal part={part} />

@@ -32,6 +32,7 @@ class Look:
         self.desk, self.asked, self.readings, self.checked = desk, asked, readings, checked
         self.facts: OrderedDict[str, Fact] = OrderedDict()
         self.steps: list[str] = []
+        self.alarm = False  # the answer is a fixed warning
 
     def add(self, fact: Fact | None, step: str = "") -> Fact | None:
         if fact is not None:

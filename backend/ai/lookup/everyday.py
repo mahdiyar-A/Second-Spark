@@ -261,7 +261,10 @@ def known(text: str) -> bool:
 
 def everyday(look: Look) -> str:
     """The answer to one of these questions, or an empty string when it is about something else after all."""
-    if said := hazard(look) or handy(look):
+    if said := hazard(look):
+        look.alarm = True
+        return said
+    if said := handy(look):
         return said
     for spot, value in look.asked.readings.items():
         if spot.startswith("V:") and (said := cell_volts(look, spot[2:], value)):

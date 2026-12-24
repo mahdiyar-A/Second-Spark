@@ -117,9 +117,9 @@ export const BoardShadows = memo(function BoardShadows({ board, bare }: { board:
   return (
     <g fill="#04100d">
       {board.parts.map((part) => {
-        if (bare?.has(part.ref)) return null
+        if (bare?.has(part.ref) || lookOf(part) === 'lands') return null
         const b = bodyBox(part, board)
-        const h = { passive: 0.16, chip: 0.24, header: 0.55, usb: 0.55, tact: 0.5, slide: 0.4, crystal: 0.22, box: 0.3 }[lookOf(part)]
+        const h = { passive: 0.16, chip: 0.24, header: 0.55, usb: 0.55, plug: 0.6, jack: 0.9, card: 0.3, screws: 0.9, lands: 0, tact: 0.5, slide: 0.4, crystal: 0.22, box: 0.3 }[lookOf(part)]
         return (
           <g key={part.ref}>
             <rect x={b.x + h * 0.8} y={b.y + h * 1.3} width={b.w} height={b.h} rx="0.3" opacity="0.2" />

@@ -14,6 +14,8 @@
 .pages article { scroll-margin-top: 6px; margin-bottom: 15px; }
 .pages h3 { margin: 0 0 6px; color: #1d3a6e; font: 400 19px/1.25 var(--hand); overflow-wrap: anywhere; } .pages h3::before { content: ''; display: inline-block; width: 13px; height: 9px; margin-right: 7px; border: solid #1d3a6e; border-width: 0 0 2px 2px; border-radius: 0 0 0 7px; vertical-align: 3px; }
 .slip { position: relative; margin: 0 -3px; padding: 10px 12px 9px; background: #fff; box-shadow: 0 1px 0 #c5cecf, 0 4px 8px #14212a33; overflow-wrap: break-word; }
+.slip[data-alarm] { padding-top: 0; box-shadow: 0 0 0 2px #a82717, 0 5px 10px #14212a44; }
+.alarm { display: flex; align-items: center; gap: 8px; margin: 0 -12px 10px; padding: 7px 12px 13px; background: repeating-linear-gradient(-45deg, #14212a 0 9px, #f2b632 9px 18px) bottom / 100% 6px no-repeat, #a82717; color: #fff; font: 700 16px/1.2 var(--text); } .alarm svg { width: 21px; fill: #f2b632; stroke: #14212a; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 .slip p { margin: 0 0 7px; font-size: 15.5px; line-height: 1.44; }
 .slip .struck { font-size: 14.5px; line-height: 1.35; } .struck s { text-decoration: line-through 2px #c2321f; } .struck u { padding: 0 5px; border: 1.5px solid #a82717; color: #a82717; font: 700 12.5px var(--text); text-decoration: none; }
 .slip details { margin-bottom: 6px; } .slip summary { min-height: 24px; font: 600 14.5px/1.6 var(--text); cursor: pointer; }

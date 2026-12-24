@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.ai import coach
-from backend.ai.lookup import outside
+from backend.ai.lookup import answer, outside
 from backend.ai.lookup.board import desk_of
 from backend.ai.router import Router
 from backend.api import bench, routes
@@ -90,7 +90,7 @@ def test_rules_answer_the_exact_question(client, board, question, holds, lacks):
         assert any(w.lower() in text.lower() for w in words.split("|")), f"{words!r} is not in: {text}"
     for words in lacks:
         assert words not in text
-    assert said["source"] == RULES and said["blocked"] == []
+    assert said["source"] == (answer.ALARM if said["alarm"] else RULES) and said["blocked"] == []
     assert said["cites"] and said["steps"] and len(said["follow"]) == 3
 
 
