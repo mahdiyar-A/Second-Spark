@@ -21,6 +21,7 @@ from .board import Desk, Fact, desk_of
 from .complaints import by_rule_only
 from .compose import OFF_TOPIC, Look, cite, compose, follow, gather, number
 from .everyday import everyday, known
+from .hazards import is_hazard
 from .understand import Asked, search_words, understand
 
 log = logging.getLogger(__name__)
@@ -123,7 +124,7 @@ def answer(
 
     job = _search(look) if web else None
     draft = _draft(look)
-    if router.available and not ordered and not by_rule_only(text) and _may_call():
+    if router.available and not ordered and not by_rule_only(text) and not is_hazard(text) and _may_call():
         gather(look)
         for call in plan.look if plan else []:
             agent.run(look, call)
@@ -172,7 +173,7 @@ def _finish(look: Look, text: str, cites: list[dict], source: str, steps: list[s
         and not _POWER_OFF.search(said)
     ):
         text += " " + safety.CAPACITORS
-    if safety.BATTERY in safety.warnings(question) and safety.BATTERY not in text:
+    if safety.BATTERY in safety.warnings(question) and "recycling point" not in text:
         text += " " + safety.BATTERY
     elif offline._BIG_CAP.search(question):
         text += " " + offline.CAPACITOR_NOTICE

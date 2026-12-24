@@ -1446,6 +1446,8 @@ def spare_of(spare: Fact) -> str:
 
 
 def _swap(look: Look) -> str:
+    from .handy import link, set_by
+
     desk, asked = look.desk, look.asked
     if not asked.parts:
         return _what(look) if asked.nets or asked.group else _general(look)
@@ -1456,6 +1458,9 @@ def _swap(look: Look) -> str:
         told = _fail_words(look, ref, mode, True) if mode else f"{job(desk, ref)}{cite(look.part(ref))}"
         return f"Do not bridge {ref}. A bridge acts like a short inside it. {told}"
     value, text = desk.value(ref), asked.text
+    if kind == "resistor" and re.match(r"0+(?:\.0+)?\s?(?:R|Ω|ohms?)?$", desk.board.parts[ref].value.strip(), re.I):
+        if (new := ohms_of(offer.replace(" ", "")) if offer else None) and new > 1:
+            return link(look, ref, new)
     if kind == "resistor" and (old := desk.facts["resistors"].get(ref) or ohms_of(desk.board.parts[ref].value)):
         new = ohms_of(offer.replace(" ", "")) if offer else None
         if not new:
@@ -1498,6 +1503,8 @@ def _swap(look: Look) -> str:
                 + (many if good else "")
                 + (" Fit 5.1 kΩ when you can, since that is what the USB-C standard asks for." if good else "")
             )
+        if said := set_by(look, ref, new, old):
+            return said
         if f is None:
             return (
                 f"The circuit model does not include {ref}, so the effect cannot be worked "
@@ -1515,6 +1522,11 @@ def _swap(look: Look) -> str:
                 f"{verdict}. {ref} sets the current through {desk.who(led)}: "
                 f"about {amount(sums.data['amps'], 'A')} now, and roughly {amount(amps, 'A')} "
                 f"with {show(new, 'Ω')}, so {bright}.{cite(sums)} Nothing else on the board depends on it."
+            )
+        if led and new >= old:
+            return (
+                f"Yes. {ref} only sets the current through {desk.who(led)}{cite(look.part(ref))}, so with {show(new, 'Ω')} "
+                f"in place of {show(old, 'Ω')} the light is dimmer. Nothing else on the board depends on it.{cite(f)}"
             )
         moved = move(desk, f)
         if moved:

@@ -4,36 +4,18 @@ from __future__ import annotations
 
 import re
 
-from backend.engine import safety
 from backend.engine.draft import ohms_of
 
 from .board import amount, capital, farads, lower, names, watts
 from .complaints import complaint, matches
-from .compose import Look, cite, good, job
+from .compose import Look, cite, job
+from .handy import handy
+from .handy import matches as is_handy
+from .hazards import cell_volts, hazard, is_hazard
 
 
 def _thanks(look: Look) -> str:
     return "You are welcome. If a reading looks odd later, type it in and it can be judged."
-
-
-def _burning(look: Look) -> str:
-    desk = look.desk
-    said = [f"Unplug it now and leave it unplugged. {safety.HEAT}"]
-    net = next((r["out"] for r in desk.regs.values()), desk.supply["net"])
-    spots = [s for s in (look.spot(f"R:{n}") for n in dict.fromkeys([desk.supply["net"], net])) if s]
-    if spots:
-        said.append(
-            "When it has cooled, look for a dark or cracked part. Then measure ohms to ground, still unplugged: "
-            + names(
-                [f"{desk.line(s.nets[0])} should read {good(s.data['healthy']).rstrip(',')}{cite(s)}" for s in spots]
-            )
-            + "."
-        )
-        said.append(
-            "The line that reads only a few ohms is the one with the short on it. Do not plug it in again "
-            "before that is found."
-        )
-    return " ".join(said)
 
 
 def _overview(look: Look) -> str:
@@ -251,10 +233,6 @@ _ASKED = tuple(
     for p, say in (
         (r"^\W*(?:thanks|thank\s+you|thx|cheers|great|perfect|got\s+it|ok(?:ay)?\s+thanks)\b[^?]*$", _thanks),
         (
-            r"\b(?:smok(?:e|es|ing)|burn(?:ing|t|s)?\s+smell|smells?\s+(?:of\s+|like\s+)?burn\w*|smell\s+burn\w*|on\s+fire|sizzl\w+|sparks?)\b",
-            _burning,
-        ),
-        (
             r"\b(?:what(?:'s|\s+is|\s+does)\s+(?:this|the|my)\s+(?:board|circuit)\s*(?:for|do|about)?\s*\??$|(?:explain|describe|summari[sz]e|walk\s+me\s+through)\b[^?]*\b(?:board|circuit|schematic|it|this)\b"
             r"|how\s+does\s+(?:this|the|my)\s+(?:board|circuit|whole\s+thing)\s+work|\boverview\b)",
             _overview,
@@ -278,11 +256,16 @@ _ASKED = tuple(
 
 
 def known(text: str) -> bool:
-    return matches(text) or any(p.search(text) for p, _ in _ASKED)
+    return is_hazard(text) or is_handy(text) or matches(text) or any(p.search(text) for p, _ in _ASKED)
 
 
 def everyday(look: Look) -> str:
     """The answer to one of these questions, or an empty string when it is about something else after all."""
+    if said := hazard(look) or handy(look):
+        return said
+    for spot, value in look.asked.readings.items():
+        if spot.startswith("V:") and (said := cell_volts(look, spot[2:], value)):
+            return said
     if look.asked.readings or look.asked.kind == "swap" and look.asked.value:
         return ""
     if said := complaint(look):

@@ -57,7 +57,7 @@ KINDS = (
         r"|\bin\s+place\s+of\b|\bsubstitut\w*|\bequivalent|\balternative|\bdrop-?in\b"
         r"|\b(?:can|could|may|would|will|ok|okay)\b[^?]{0,30}\b(?:use|fit|put|swap|replace"
         r"|work)\b[^?]{0,60}\b(?:with|by|for|as|in)\b"
-        r"|\bcan\s+i\s+use\b|\b(?:swap|replace)\b[^?]*\bwith\b"
+        r"|\bcan\s+i\s+(?:use|sub)\b|\b(?:swap|replace)\b[^?]*\bwith\b"
         r"|\b(?:what|which)\s+(?:part|one|resistor|capacitor|chip|regulator|value|led|spare)?\s*(?:can"
         r"|could|should|do|to)\b[^?]{0,20}\b(?:buy|order|replace)",
     ),
@@ -493,7 +493,7 @@ def _nets(text: str, desk: Desk, refs: list[str]) -> tuple[list[str], list[tuple
 
 
 _READS = re.compile(
-    r"(?:reads?|reading|measures?d?|shows?|showing|says|gives?|gives\s+me|get(?:ting|s)?|got|only"
+    r"(?:reads?|reading|measures?d?|measuring|shows?|showing|says|gives?|gives\s+me|get(?:ting|s)?|got|only"
     r"|just|at|is|was|=|drops?\s+to|down\s+to|sits\s+at)"
     r"\s*(?:only|just|about|around|like|at|me|a)?\s*$",
     re.I,
@@ -536,7 +536,7 @@ def _reading(
             found = (q.value, q.unit)
     if found is None:
         bare = re.search(
-            r"\b(?:reads?|shows?|get(?:ting)?|got|measures?|is\s+only)\s+(?:only\s+|just\s+"
+            r"\b(?:reads?|says|shows?|get(?:ting)?|got|measures?|is\s+only)\s+(?:only\s+|just\s+"
             r"|about\s+)?(\d+(?:\.\d+)?)(?!\s?[\w%.])",
             text,
             re.I,
@@ -618,9 +618,50 @@ def _offer(text: str, desk: Desk, parts: list[str]) -> str:
     return ""
 
 
+_GOT = (
+    r"(?:only\s+)?(?:have|got|has|found)\s+(?:only\s+)?(?:an?\s+)?(?P<v>[\w.]*\d[\w.]*(?:\s?(?:ohms?|[kKMRunpµ]F?))?)"
+)
+_PLAIN = (
+    # "got a 10k, can I stick it where the 2.2k goes"
+    re.compile(_GOT + r"\b.*\bwhere\s+(?:the\s+)?(?P<at>.+?)\s+(?:goes|was|is|sits|belongs)\b.*", re.I),
+    re.compile(
+        r".*\b(?:stick|put|use|fit|solder)\s+(?:an?\s+|my\s+)?(?P<v>[\w.]*\d[\w.]*)\b.*\bwhere\s+(?:the\s+)?(?P<at>.+?)"
+        r"\s+(?:goes|was|is|sits|belongs)\b.*",
+        re.I,
+    ),
+    # "only have a 3.3k for R1, can I sub it", "I only got a 1k, can it replace R1 330"
+    re.compile(_GOT + r"\b.*\b(?:replace|instead\s+of)\s+(?P<at>.+)", re.I),
+    re.compile(_GOT + r"\s+(?:\w+\s+)?for\s+(?P<at>[A-Z]{1,4}\d{1,3})\b.*\b(?:sub|use|fit|work|ok|okay)\b.*", re.I),
+)
+
+
+def plainly(text: str, desk: Desk) -> str:
+    """The same question in the order the rules read best."""
+    said = re.sub(r"(?<![\d.])\.(\d)", r"0.\1", text)  # ".4v"
+    said = re.sub(r"\b(\d+\.\d)(?=\s+(?:rail|line|supply)\b)", r"\1 V", said)  # "the 3.3 rail"
+    for pattern in _PLAIN:
+        if m := pattern.search(said):
+            at = m["at"].strip(" .?!")
+            named = [w for w in re.findall(r"[A-Za-z]+\d*", at) if w.upper() in {r.upper() for r in desk.board.parts}]
+            return f"Can I use a {m['v'].strip()} instead of {named[0] if named else 'the ' + at}?"
+    if re.search(r"\bthe\s+input\b(?!\s+(?:of|pin|side|cap))", said, re.I) and re.search(
+        r"\bread|\bvolt|\bmeasure", said, re.I
+    ):
+        said = re.sub(r"\bthe\s+input\b", desk.line(desk.supply["net"]), said, count=1, flags=re.I)
+    if not re.search(r"\bregulator\b", said, re.I) and re.search(r"\d\s?v\b", said, re.I):
+        line = next((r["out"] for r in desk.regs.values() if r["out"] in desk.power), None)
+        if line and re.search(
+            r"\b(?:measur\w+|reads?|reading|get(?:ting)?|got)\b[^?]*\d\s?v(?:olts?)?\s+out\b", said, re.I
+        ):
+            said = re.sub(r"\bout\b", f"on {desk.model.net_label(line).split(',')[0]}", said, count=1, flags=re.I)
+    return said
+
+
 def understand(text: str, desk: Desk, part: str | None, net: str | None, history: list[tuple[str, str]]) -> Asked:
-    clean = " ".join(fold(text).text.split())
+    clean = plainly(" ".join(fold(text).text.split()), desk)
     kind = next((k for k, p in KINDS if p.search(clean)), "")
+    if re.search(r"\bwhat(?:'s|\s+is|\s+does)\s+(?:the\s+)?\w+\s+(?:actually\s+)?do\b", clean, re.I):
+        kind = "what"
     concept = bool(
         re.search(
             r"\bwhat(?:'s|\s+is|\s+are|\s+does)\s+(?:an?\s+|(?!the\b|this\b|that\b|my\b|it\b"
@@ -632,6 +673,10 @@ def understand(text: str, desk: Desk, part: str | None, net: str | None, history
         kind = "test"
     follow = bool(_FOLLOW.search(clean)) or len(clean.split()) <= 3
     parts, unknown = _refs(clean, desk)
+    if not parts:  # a few parts have a name without a number, such as PWR
+        parts = [
+            r for r in desk.board.parts if r.isalpha() and len(r) > 2 and r.isupper() and re.search(rf"\b{r}\b", clean)
+        ]
     nets, spans = _nets(clean, desk, parts)
     offer = _offer(clean, desk, parts) if kind in ("swap", "replace") else ""
     group = ""

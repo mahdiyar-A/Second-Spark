@@ -12,6 +12,7 @@ from backend.ai.text import fold
 
 from .board import Desk
 from .complaints import matches
+from .hazards import is_hazard
 from .understand import Asked, _by_value, _nets, _refs
 
 log = logging.getLogger(__name__)
@@ -46,7 +47,7 @@ class Plan:
 
 def unsure(asked: Asked, desk: Desk) -> bool:
     """No part, line or reading was named outright, and it is not a complaint the rules know."""
-    if asked.readings or asked.unknown or asked.pointed or matches(asked.text) or asked.kind in ("maker", "count"):
+    if asked.readings or asked.unknown or asked.pointed or matches(asked.text) or is_hazard(asked.text) or asked.kind in ("maker", "count"):
         return False
     if _by_value(asked.text, desk):
         return False

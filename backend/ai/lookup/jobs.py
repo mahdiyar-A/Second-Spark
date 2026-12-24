@@ -46,6 +46,8 @@ _CHIPS = tuple(
         (r"mcp2515|mcp2551|tja10|sn65hvd", "The CAN bus chip."),
         (r"max485|sp3485|sn75176|thvd", "The RS-485 chip, for long cables."),
         (r"txb01|txs01|74lvc|74hc|74ahc|bss138|sn74", "A logic chip that passes or shifts signals."),
+        (r"^CR\d{4}|coin", "A coin cell. It keeps a clock or a memory alive while the main power is off."),
+        (r"ts3usb|fsusb|sgm72", "A data switch. It sends the serial or USB lines one way or the other."),
         (r"ds3231|pcf85|rv-?\d{4}|mcp794", "The clock chip. It keeps the time."),
     )
 )
@@ -93,7 +95,7 @@ def job_of(model: BoardModel, ref: str) -> str:
         return written
     part, kind = model.board.parts[ref], model.kinds[ref]
     nets = [n for n in dict.fromkeys(p.net for p in part.pads) if n and n != model.ground]
-    if kind in ("chip", "other") or re.match(r"(?:U|IC|Q)\d", ref):
+    if kind in ("chip", "other") or part.value.upper().startswith("ESP") or re.match(r"(?:U|IC|Q)\d", ref):
         if known := next((job for p, job in _CHIPS if p.search(part.value)), ""):
             return known
         named = [model.net_label(n).split(",")[0] for n in nets if _own(n)][:4]

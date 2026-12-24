@@ -65,6 +65,8 @@ def kind_of(board: Board, ref: str) -> str:
     ends = len({p.number for p in part.pads})
     if found := _by_shape(part.footprint, part.value, ref, ends):
         return found
+    if re.match(r"ESP-?(12|07|01|32|8266)|RFM\d\d|E32-", value := part.value, re.I) and len(part.pads) > 4 and value:
+        return "chip"  # a radio module, whatever its number starts with
     for kind, pattern in _KINDS:
         if any(pattern.search(text) for text in (part.footprint, part.value, ref)):
             return kind
