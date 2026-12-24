@@ -127,7 +127,7 @@ export function Library() {
           {typed && <button type="button" className={css.wipe} onClick={() => { type(''); document.getElementById('which-board')?.focus() }} aria-label="Clear"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg></button>}
         </span>
         <button className={desk.plain} disabled={!typed.trim() || looking}>{looking ? 'Looking' : 'Look for it'}</button>
-        <p className={css.other}><b>Not in the drawer?</b><span><button type="button" className={desk.link} onClick={() => dispatch({ type: 'desk', desk: 'own' })}>Upload its file</button> or <button type="button" className={desk.link} onClick={() => dispatch({ type: 'desk', desk: 'compare' })}>compare it</button></span></p>
+        <p className={css.other}><b>Not in the drawer?</b><span><button type="button" className={desk.link} onClick={() => dispatch({ type: 'desk', desk: 'own' })}>Show a photo</button> or <button type="button" className={desk.link} onClick={() => dispatch({ type: 'desk', desk: 'own' })}>upload its file</button></span></p>
       </form>
 
       <section className={css.cabinet} aria-label="Board library">

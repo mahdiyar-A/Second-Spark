@@ -19,7 +19,7 @@
 .nofile { position: relative; padding: 22px 22px 14px; background: linear-gradient(170deg, #ecd6a6, #e0c691 70%); border-radius: 3px; box-shadow: 0 2px 0 #a98a50, 0 12px 22px #14212a59; }
 .string { position: absolute; right: 30px; top: 12px; width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle, #7d2f1c 0 3px, #b9573a 3px 15px, #8f3d25 15px 17px, #0000 17px); }
 .nofile h2 { margin: 0 60px 3px 0; font: 700 25px/1.15 var(--text); } .nofile > p { margin: 0 60px 8px 0; font-size: 16px; line-height: 1.35; }
-.nofile ol { margin: 0; padding: 0; list-style: none; } .nofile li { display: grid; gap: 4px; justify-items: start; padding: 9px 0; border-top: 1.5px dashed #7e6f4c; font-size: 15.5px; line-height: 1.35; } .nofile li > b { font-size: 17px; line-height: 1.2; } .nofile .first { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 16px; align-items: center; } .nofile .first button { grid-area: 1 / 2 / span 2; margin-bottom: 4px; }
+.nofile ol { margin: 0; padding: 0; list-style: none; } .nofile li { display: grid; gap: 4px; justify-items: start; padding: 9px 0; border-top: 1.5px dashed #7e6f4c; font-size: 15.5px; line-height: 1.35; } .nofile li > b { font-size: 17px; line-height: 1.2; } .nofile .first { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 16px; align-items: center; } .nofile .first > button { grid-area: 1 / 2 / span 2; margin-bottom: 4px; }
 .nofile form { width: 100%; display: flex; gap: 9px; } .nofile form input { flex: 1; } .nofile span:empty { display: none; } .nofile small { font-size: 14.5px; } .nofile li button[class*='link'] { min-height: 0; } .match { overflow-wrap: anywhere; }
 .kept { min-height: 0; padding: 12px 16px; border-radius: 6px; background: linear-gradient(#4d5e67, #42525b); box-shadow: inset 0 4px 8px #0f181d99, 0 0 0 2px #2b3940; color: #fff; }
 .kept h2 { margin: 0 0 6px; font: 700 17px/1.2 var(--text); } .kept h2 small { margin-left: 8px; font-weight: 500; font-size: 14.5px; }
@@ -66,3 +66,4 @@
   .regs fieldset { grid-template-columns: 1fr 1fr 44px; gap: 4px 8px; padding-bottom: 8px !important; border-bottom: 1px dashed #8fa0a7 !important; } .regs label:nth-of-type(3) { grid-column: 1; } .cut { grid-column: 3; grid-row: 1; width: 44px; height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .beam { animation: none !important; left: 50%; } }
+@media (max-width: 560px) { .nofile .first { grid-template-columns: minmax(0, 1fr); } .nofile .first > button { grid-area: auto; justify-self: start; } }

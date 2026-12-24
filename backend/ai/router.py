@@ -34,7 +34,7 @@ MODEL_LIST_AGE = 600.0
 MAX_BODY = 400_000
 LONGEST_WAIT = 3.0  # seconds to wait for a busy model when nobody else can answer
 CACHE_AGE, CACHE_SIZE = 600.0, 400
-MAX_TOKENS = {"small": 1200, "large": 4000}
+MAX_TOKENS = {"small": 1200, "large": 4000, "sight": 1500}
 
 # Addresses, key names and model ids checked against each provider's own pages on 23 December 2026.
 # The live list decides at run time. "small" is for wording and intent, "models" for reading a whole board.
@@ -45,6 +45,7 @@ DEFAULTS: dict[str, dict] = {
         "keys": ("GROQ_API_KEY",),
         "models": ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"),
         "small": ("openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"),  # each has its own free limit
+        "sight": ("qwen/qwen3.8-27b",),
         "extra": {"reasoning_effort": "low"},
     },
     "gemini": {
@@ -52,6 +53,7 @@ DEFAULTS: dict[str, dict] = {
         "keys": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
         "models": ("gemini-3.8-flash", "gemini-3.5-flash-lite"),
         "small": ("gemini-3.5-flash-lite", "gemini-3.8-flash"),
+        "sight": ("gemini-3.8-flash", "gemini-3.5-flash-lite"),
         "extra": {"reasoning_effort": "low"},
     },
     "cerebras": {
@@ -79,6 +81,7 @@ DEFAULTS: dict[str, dict] = {
         "url": "https://openrouter.ai/api/v1",
         "keys": ("OPENROUTER_API_KEY",),
         "models": ("openai/gpt-oss-120b:free", "google/gemma-4-31b-it:free", "nvidia/nemotron-3.5-super-vl:free", "openrouter/free"),
+        "sight": ("google/gemma-4-31b-it:free", "nvidia/nemotron-3.5-super-vl:free"),
         "extra": {"reasoning": {"effort": "low"}},
     },
     "ollama": {
@@ -151,6 +154,7 @@ class Provider:
     failures: int = 0
     open_until: float = -1e9
     small: tuple[str, ...] = ()
+    sight: tuple[str, ...] = ()  # models that can look at a picture
     paid: bool = False
     chosen: bool = False  # the owner named the models, so never swap in another one
     resting: dict[str, float] = field(default_factory=dict)  # model -> when it may be asked again
@@ -158,6 +162,8 @@ class Provider:
     plain: set[str] = field(default_factory=set)  # models that refused the optional settings
 
     def wanted(self, size: str) -> tuple[str, ...]:
+        if size == "sight":
+            return self.sight
         return self.small if size == "small" and self.small else self.models
 
     @property
@@ -222,11 +228,11 @@ def _own_endpoints(env: Mapping[str, str]) -> list[Provider]:
         key = env.get(str(key_env), "").strip() if key_env else "none"
         if not name or not url or not key:
             continue
-        models, small = spec.get("models"), ()
+        models, small, sight = spec.get("models"), (), _names(spec.get("sight"))
         if isinstance(models, dict):
             models, small = models.get("large") or models.get("small"), _names(models.get("small"))
         models = _names(models)
-        out.append(Provider(name, url, key, models, small=small, chosen=bool(models)))
+        out.append(Provider(name, url, key, models, small=small, sight=sight, chosen=bool(models)))
     return out
 
 
@@ -246,6 +252,7 @@ def providers_from_env(env: Mapping[str, str]) -> list[Provider]:
         chosen = _names(env.get(f"{prefix}_MODELS", ""))
         small = _names(env.get(f"{prefix}_SMALL_MODELS", "")) or chosen or spec.get("small", ())
         found[name] = Provider(name, url, key, chosen or spec["models"], dict(spec["extra"]), small=small,
+                               sight=_names(env.get(f"{prefix}_SIGHT_MODELS", "")) or spec.get("sight", ()),
                                paid=spec.get("paid", False), chosen=bool(chosen))  # fmt: skip
     for own in _own_endpoints(env):
         found[own.name] = own
@@ -253,6 +260,7 @@ def providers_from_env(env: Mapping[str, str]) -> list[Provider]:
         if p.free_only:  # free models only, whatever the settings say
             p.models = tuple(m for m in p.models if _is_free(m))
             p.small = tuple(m for m in p.small if _is_free(m))
+            p.sight = tuple(m for m in p.sight if _is_free(m))
     if env.get("AI_PROVIDERS", "").strip():
         order = [n.strip().lower() for n in env["AI_PROVIDERS"].split(",")]
         return [found[n] for n in dict.fromkeys(order) if n in found]
@@ -394,7 +402,7 @@ class Router:
         until: float | None = None,
         size: str = "small",
     ) -> Reply | None:
-        """A JSON object that has `fields`, or None. Never raises. `size` is "small" (words) or "large" (a board)."""
+        """A JSON object that has `fields`, or None. Never raises. `size` is "small" (words), "large" (a board) or "sight" (a picture)."""
         try:
             if self.recorder and self.replay_only:
                 return self.recorder.find(messages)
@@ -520,7 +528,7 @@ class Router:
         if provider.live is None:
             return wanted
         found = tuple(m for m in wanted if m in provider.live or self._routed(provider, m))
-        if found or provider.chosen:
+        if found or provider.chosen or size == "sight":
             return found
         others = provider.models if size == "small" else provider.small
         return tuple(m for m in others if m in provider.live) or pick_open(provider.live, size, provider.free_only)
@@ -549,7 +557,7 @@ class Router:
                 aliases = m.get("aliases") if isinstance(m, dict) else None
                 ids |= {str(a) for a in aliases} if isinstance(aliases, list) else set()
             provider.live = {i.removeprefix("models/") for i in ids if i}  # Google writes "models/gemini-..."
-            for m in dict.fromkeys(provider.models + provider.small):
+            for m in dict.fromkeys(provider.models + provider.small + provider.sight):
                 if m not in provider.live and not self._routed(provider, m):
                     self._record(provider, m, "models", 0.0, "not offered")
         provider.live_at = self._clock()

@@ -9,6 +9,7 @@ import { Figure } from '../suspects/Figure'
 import { Close, Plain, Screw } from '../ui/bits'
 import { redOf, readTyped, sayValue, type Focus } from './logic'
 import css from './Measure.module.css'
+import { Tell } from './Tell'
 import type { Bench } from './useWork'
 
 const DIAL: Record<string, string> = { voltage: 'V', resistance: 'Ω', continuity: 'beep', diode: 'diode' }
@@ -33,13 +34,13 @@ interface Props {
 /** Where to put the probes now, a meter to type into, and the slip that says what is off. */
 export function Measure(props: Props) {
   const { board, bench, spot, onSearch, busy, onFocus, onMend, mending } = props
-  const { work, checked, tick } = bench
+  const { work, checked } = bench
   const suspects = checked?.suspects ?? []
   const typing = useRef(false) // the field had the keys when the last spot was put away
   const ready = work.symptoms.length > 0 || (checked?.off ?? 0) > 0
   return (
     <div className={css.column}>
-      <Complaint board={board} ticked={work.symptoms} tick={tick} />
+      <Complaint board={board} bench={bench} />
       {spot ? <Now key={spot.id} {...props} spot={spot} quiet={ready} had={typing} />
         : <section className={css.now} aria-label="What to measure"><div className={css.slip}><h2>{bench.spots.length ? 'Every spot has a reading.' : 'Working out what each spot should read.'}</h2></div></section>}
       <Readings {...props} />
@@ -70,20 +71,24 @@ export function Measure(props: Props) {
   )
 }
 
-function Complaint({ board, ticked, tick }: { board: BoardView; ticked: string[]; tick: (id: string) => void }) {
+function Complaint({ board, bench }: { board: BoardView; bench: Bench }) {
+  const { tick } = bench
+  const ticked = bench.work.symptoms
   const [open, setOpen] = useState(false)
   const id = useId()
-  if (!board.symptoms.length) return null
   return (
     <section className={css.complaint} data-open={open || undefined}>
       <button aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         <b>What is wrong with it?</b>
-        <span>{ticked.length ? board.symptoms.filter((q) => ticked.includes(q.id)).map((q) => q.label).join('. ') : 'Tick what you see'}</span>
+        <span>{ticked.length ? board.symptoms.filter((q) => ticked.includes(q.id)).map((q) => q.label).join('. ') : 'Say it or tick it'}</span>
         <svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.500l5 5 5-5" /></svg>
       </button>
-      <ul id={id} hidden={!open}>
-        {board.symptoms.map((q) => <li key={q.id}><label><input type="checkbox" checked={ticked.includes(q.id)} onChange={() => tick(q.id)} />{q.label}</label></li>)}
-      </ul>
+      <div id={id} className={css.sheet} hidden={!open}>
+        <Tell board={board} bench={bench} onDone={() => setOpen(false)} />
+        <ul>
+          {board.symptoms.map((q) => <li key={q.id}><label><input type="checkbox" checked={ticked.includes(q.id)} onChange={() => tick(q.id)} />{q.label}</label></li>)}
+        </ul>
+      </div>
     </section>
   )
 }

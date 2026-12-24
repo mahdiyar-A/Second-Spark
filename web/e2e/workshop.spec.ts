@@ -43,3 +43,18 @@ test('a KiCad file becomes a board on the bench and stays after a reload', async
   await page.getByRole('button', { name: 'Put it on the bench' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'is on the workbench' })).toBeAttached({ timeout: 15_000 })
 })
+
+test('a photo names the boards it could be, and its markings start a map', async ({ page }) => {
+  await page.route('**/api/library/photo', (route) => route.fulfill({ json: {
+    seen: { name: '', prints: ['CHG'], chips: [{ marking: 'ATSAMD21G18', is: 'chip' }], plug: 'Micro USB', colour: 'black', lights: 1, marks: [] },
+    matches: [{ id: 'lib-adafruit-feather-m0-basic', name: 'Adafruit Feather M0 Basic', why: 'It has the same main chip, ATSAMD21G18.' }],
+    draft: { name: '', plug: 'Micro USB', makers: [{ marking: 'AP2112K-3.3', into: 5, out: 3.3 }], chips: ['ATSAMD21G18'], lights: 1 }, source: 'a test',
+  } }))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Show a photo' }).click()
+  await page.getByRole('button', { name: 'Use a sample picture' }).click()
+  await expect(page.getByRole('heading', { name: 'This looks like the Adafruit Feather M0 Basic.' })).toBeFocused()
+  await page.getByRole('button', { name: 'Start a map with these' }).click()
+  await expect(page.getByPlaceholder('AMS1117-3.3')).toHaveValue('AP2112K-3.3')
+  await expect(page.getByPlaceholder('ATmega328P')).toHaveValue('ATSAMD21G18')
+})

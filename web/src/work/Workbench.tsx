@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { flushSync } from 'react-dom'
 import { api, ApiError } from '../api/client'
 import type { BoardView, Cite } from '../api/types'
 import { Leads } from '../bench/Leads'
@@ -210,7 +211,7 @@ export function Workbench({ board }: { board: BoardView }) {
   useKeys({
     escape: () => { if (over) setOver(null); else if (focus) choose(null); else { hold(null); camera.fit() } },
     enter: () => { if (!over && typing) { setTray('left'); reading.current?.focus() } },
-    find: () => { setPage('cards'); setTray('right'); requestAnimationFrame(() => finding.current?.focus()) },
+    find: () => { flushSync(() => { setPage('cards'); setTray('right') }); finding.current?.focus() /* at once, so that a fast typist loses no letter */ },
     flip: () => { if (hasBack(board)) flip() },
     loupe: () => dispatch({ type: 'loupe' }),
     off: s.panel !== null || over !== null,

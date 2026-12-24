@@ -85,3 +85,16 @@ test('what is half typed stays when the fault finder answers late', async ({ pag
   await type(page, '2', 2)
   await expect(readings(page)).toContainText('1.2 Ω')
 })
+
+test('what happened, in plain words, becomes signs and readings to confirm', async ({ page }) => {
+  await page.goto('/#board=esp32-dev')
+  await page.getByRole('button', { name: /What is wrong with it/ }).click()
+  await page.getByRole('textbox', { name: 'Say it in your own words' }).fill('The power light is off. 3.3 V only reads 0.4 V')
+  await page.keyboard.press('Enter')
+  const heard = page.getByRole('group', { name: 'What was understood' })
+  await expect(heard.getByRole('checkbox')).toHaveCount(2)
+  await heard.getByRole('checkbox', { name: /power light/ }).uncheck()
+  await heard.getByRole('button', { name: 'Put it down' }).click()
+  await expect(page.getByRole('region', { name: 'My readings' })).toContainText('0.40 V')
+  await expect(page.getByRole('button', { name: /What is wrong with it/ })).toContainText('Say it or tick it')
+})

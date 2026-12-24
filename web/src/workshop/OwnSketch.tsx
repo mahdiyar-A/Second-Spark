@@ -15,9 +15,9 @@ let made = 0
 const key = () => ++made
 
 /** Write down what is on the board. The page beside it shows the map that comes out. */
-export function Sketch({ onBack, onDone }: { onBack: () => void; onDone: (built: BoardBuilt) => void }) {
+export function Sketch({ start = blank, onBack, onDone }: { start?: Draft; onBack: () => void; onDone: (built: BoardBuilt) => void }) {
   const { dispatch } = useGame()
-  const [d, setD] = useState<Draft>(blank)
+  const [d, setD] = useState<Draft>(start)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const head = useRef<HTMLHeadingElement>(null)
@@ -66,7 +66,7 @@ export function Sketch({ onBack, onDone }: { onBack: () => void; onDone: (built:
       <form className={`${desk.paper} ${own.form}`} onSubmit={(e) => void submit(e)}>
         <Tape at="right" />
         <h2 ref={head} tabIndex={-1}>What can you see on it?</h2>
-        <p className={own.lead}>Read the markings under a bright light. Leave out what you are not sure of.</p>
+        <p className={own.lead}>{start === blank ? 'Read the markings under a bright light. Leave out what you are not sure of.' : 'This came from your photo. Compare it with the board, and fill in the gaps.'}</p>
         <div className={css.fields}>
           <label className={own.wide}>What is it?<input className={desk.field} value={d.name} maxLength={40} placeholder="Bedside lamp board" onChange={(e) => set({ name: e.target.value })} /></label>
           <div className={css.input}>

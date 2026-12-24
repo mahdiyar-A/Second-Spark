@@ -108,6 +108,15 @@ export interface Seen {
   name: string; plug: string; volts: number; fuse: boolean
   regulators: { marking: string; into: number; out: number }[]; chips: { name: string; line: number }[]; lights: { name: string; line: number }[]
 }
+/** What an AI could read on a photo of a board. `marks` are places that look damaged. */
+export interface PhotoRead {
+  seen: { name: string; prints: string[]; chips: { marking: string; is: 'chip' | 'regulator' }[]; plug: string; colour: string; lights: number; marks: { what: string; where: string }[] }
+  matches: { id: string; name: string; why: string }[]
+  draft: { name: string; plug: string; makers: { marking: string; into: number; out: number | null }[]; chips: string[]; lights: number }
+  source: string
+}
+/** Somebody's own words, as signs and readings for them to confirm. */
+export interface Heard { signs: { id: string; label: string }[]; readings: { id: string; label: string; value: number | null; display: string }[]; about: string; source: string }
 export interface Pack { board: Record<string, unknown>; plan: BoardPlan }
 export interface BoardRead extends Pack { view: BoardView; notes: string[]; source: string; chips: string[]; kind?: string; doubts?: Doubt[] }
 /** `first` is the plan before the person corrected anything, so that every correction can be undone. */

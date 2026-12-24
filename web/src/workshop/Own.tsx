@@ -7,9 +7,11 @@ import { useGame } from '../case/game'
 import { Tape } from '../ui/bits'
 import { sound } from '../ui/sound'
 import desk from '../hall/Desk.module.css'
+import { Photo } from './Photo'
 import { OwnMap, SUPPLY, INKS } from './OwnMap'
 import { Sketch } from './OwnSketch'
 import { MOST_BYTES, prepare, TAKES, wrongFile } from './slim'
+import type { Draft } from './sketch'
 import css from './Own.module.css'
 
 const said = (error: unknown) => error instanceof ApiError ? error.message : 'Something went wrong while reading this file. Try once more.'
@@ -20,12 +22,15 @@ export function Own() {
   const [read, setRead] = useState<BoardRead | null>(null)
   const [done, setDone] = useState<BoardBuilt | null>(null)
   const [byHand, setByHand] = useState(false)
-  const step = done ? 'done' : read ? 'check' : byHand ? 'sketch' : 'start'
+  const [photo, setPhoto] = useState<Blob | null>(null)
+  const [start, setStart] = useState<Draft>()
+  const step = done ? 'done' : read ? 'check' : byHand ? 'sketch' : photo ? 'photo' : 'start'
   useEffect(() => { document.querySelector('[data-top]')?.scrollTo(0, 0) }, [step]) // each step starts at its top on a phone
-  if (done) return <Ready built={done} onBack={() => { setDone(null); setRead(null); setByHand(false) }} />
+  if (done) return <Ready built={done} onBack={() => { setDone(null); setRead(null); setByHand(false); setPhoto(null) }} />
   if (read) return <Check read={read} onBack={() => setRead(null)} onDone={setDone} />
-  if (byHand) return <Sketch onBack={() => setByHand(false)} onDone={setDone} />
-  return <HandIn onRead={setRead} onSketch={() => setByHand(true)} />
+  if (byHand) return <Sketch start={start} onBack={() => setByHand(false)} onDone={setDone} />
+  if (photo) return <Photo file={photo} onAgain={setPhoto} onSketch={(draft) => { setStart(draft); setByHand(true) }} onBack={() => setPhoto(null)} />
+  return <HandIn onRead={setRead} onSketch={() => { setStart(undefined); setByHand(true) }} onPhoto={setPhoto} />
 }
 
 const SLEEVES = [
@@ -36,7 +41,7 @@ const SLEEVES = [
   { name: 'Boardview', end: '.bvr .brd', where: 'from laptop repair, as plain text', tone: '#dccfe6' },
 ]
 
-function HandIn({ onRead, onSketch }: { onRead: (read: BoardRead) => void; onSketch: () => void }) {
+function HandIn({ onRead, onSketch, onPhoto }: { onRead: (read: BoardRead) => void; onSketch: () => void; onPhoto: (photo: Blob) => void }) {
   const [busy, setBusy] = useState('')
   const [problem, setProblem] = useState('')
   const [over, setOver] = useState(false)
@@ -100,7 +105,7 @@ function HandIn({ onRead, onSketch }: { onRead: (read: BoardRead) => void; onSke
           <span><b>Let an AI help label the parts</b><small>Part values, footprints and net names then go to an outside AI service, if one is set up. The file itself stays in this browser; the server works on a copy and does not save it.</small></span></label>
       </section>
       <div className={css.side}>
-        <NoFile onSketch={onSketch} />
+        <NoFile onSketch={onSketch} onPhoto={onPhoto} />
         <Kept />
       </div>
       <p className="sr" role="status">{busy}</p>
@@ -108,14 +113,22 @@ function HandIn({ onRead, onSketch }: { onRead: (read: BoardRead) => void; onSke
   )
 }
 
-/** Three ways on for somebody who has the board in their hand and nothing else. */
-function NoFile({ onSketch }: { onSketch: () => void }) {
+/** Four ways on for somebody who has the board in their hand and nothing else. */
+function NoFile({ onSketch, onPhoto }: { onSketch: () => void; onPhoto: (photo: Blob) => void }) {
   const { dispatch, work } = useGame()
   const [words, setWords] = useState('')
   const [found, setFound] = useState<Found | null>(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const [shelf, setShelf] = useState<ShelfBoard[]>([])
+  const input = useRef<HTMLInputElement>(null)
+  const sample = async () => {
+    try {
+      const got = await fetch('/sample-photo.jpg')
+      if (!got.ok) throw new Error('missing')
+      onPhoto(await got.blob())
+    } catch { setProblem('The sample picture could not be loaded. Check your connection.') }
+  }
   const look = async (e: FormEvent) => {
     e.preventDefault()
     if (busy) return
@@ -137,12 +150,18 @@ function NoFile({ onSketch }: { onSketch: () => void }) {
     <section className={css.nofile} aria-label="I only have the board">
       <i className={css.string} aria-hidden="true" />
       <h2>I only have the board</h2>
-      <p>That is how it is with most things that break. There are three ways on.</p>
+      <p>That is how it is with most things that break. There are four ways on.</p>
       <ol>
         <li className={css.first}>
+          <b>Show it a photo</b>
+          <span>An AI reads the markings, finds your board or starts a map of it. The photo goes to an outside AI service and is not kept here. No board at hand? <button className={desk.link} onClick={() => void sample()}>Use a sample picture</button></span>
+          <button className={desk.go} onClick={() => input.current?.click()}>Use a photo</button>
+          <input ref={input} type="file" accept="image/*" hidden aria-label="Photo of your board" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onPhoto(f) }} />
+        </li>
+        <li className={css.first}>
           <b>Write down what you can see</b>
-          <span>The plug, the regulators, the main chips. The bench turns it into a simple map you can measure against.</span>
-          <button className={desk.go} onClick={onSketch}>Write it down</button>
+          <span>The plug, the regulators, the main chips. It becomes a simple map to measure against.</span>
+          <button className={desk.plain} onClick={onSketch}>Write it down</button>
         </li>
         <li>
           <b>Find one that is like it</b>

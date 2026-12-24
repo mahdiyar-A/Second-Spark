@@ -8,9 +8,10 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, StringConstraints
 
-from backend.ai import coach
+from backend.ai import coach, photo
 from backend.ai import mend as mending
 from backend.ai.health import health
+from backend.ai.listen import listen
 from backend.ai.lookup import answer as answering
 from backend.ai.lookup.board import desk_of
 from backend.ai.lookup.find import find
@@ -23,6 +24,9 @@ from . import bench
 from .bench import Readings, Taken
 
 asking = APIRouter()
+_PICTURE = r"^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$"
+_NO_EYES = "No AI service could look at the photo just now. Try again in a minute, or write down what you see."
+_NO_BOARD = "That does not look like a circuit board. Take the photo from straight above, in bright light."
 
 
 class Before(BaseModel):
@@ -61,6 +65,16 @@ class SoFar(BaseModel):
 
 class Wish(BaseModel):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+
+
+class Told(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=600)]
+
+
+class Photo(BaseModel):
+    """A small picture made in the browser, which also takes off the place and time a phone writes into a photo."""
+
+    image: Annotated[str, StringConstraints(max_length=2_600_000, pattern=_PICTURE)]
 
 
 def _held(readings: list[Taken]) -> dict[str, float]:
@@ -127,11 +141,37 @@ def board_notes(board_id: str, so_far: SoFar) -> dict:
     return notes_for(pred, routes.geometry(board_id), checked, held)
 
 
-@asking.post("/library/find")
-def find_board(wish: Wish) -> dict:
+def _cards() -> list[dict]:
+    """Every board of the library with the words that describe it, the hand-checked ones first."""
     from . import routes
 
     cards = [c if c.get("words") else {**c, "words": words_of(routes.model_of(c["id"]))} for c in bench._shelf()
              if c.get("words") or c.get("checked") == "hand"]  # fmt: skip
     cards += [c for c in bench._shelf() if not c.get("words") and c.get("checked") != "hand"]
-    return find(wish.text, cards, case_id=f"find/{int(time.time() // 600)}")
+    return cards
+
+
+@asking.post("/library/find")
+def find_board(wish: Wish) -> dict:
+    return find(wish.text, _cards(), case_id=f"find/{int(time.time() // 600)}")
+
+
+@asking.post("/library/photo")
+def read_photo(sent: Photo) -> dict:
+    """What an AI can read on a photo of a board, and which boards of the library fit. The photo is not kept."""
+    if not answering._may_call():
+        raise HTTPException(429, "Many people are asking at once. Wait a few minutes, or write down what you see.")
+    got = photo.read(sent.image, _cards(), case_id=f"photo/{int(time.time() // 600)}")
+    if got is None:
+        raise HTTPException(503, _NO_EYES)
+    if not got["board"]:
+        raise HTTPException(422, _NO_BOARD)
+    return got
+
+
+@asking.post("/boards/{board_id}/listen")
+def hear(board_id: str, told: Told) -> dict:
+    """The signs and readings in somebody's own words, for them to confirm."""
+    from . import routes
+
+    return listen(routes.board(board_id), told.text)

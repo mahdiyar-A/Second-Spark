@@ -22,6 +22,7 @@
 .corner { position: absolute; right: calc(100vw - var(--area-x) - var(--area-w) + 2px); top: calc(var(--area-y) + var(--area-h)); z-index: 5; display: flex; align-items: flex-end; gap: 8px; transform: translateY(-100%); }
 .print { min-height: 30px; padding: 0 12px 1px; border: 0; background: #f4f6f2; color: var(--ink); font: 600 14.5px/1 var(--text); cursor: pointer; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); } .print:hover { background: #ffe9b8; }
 .leads { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.bench:has([aria-expanded='true']) .probes { opacity: 0; }
 @media (max-width: 960px) { .probes { display: none; } }
 @media (max-width: 1330px) and (min-width: 961px) { .grid { inset: 10px 12px calc(var(--rail) + 9px); gap: 0 11px; } .dividers button { font-size: 14.5px; padding-inline: 8px; } }
 @media (prefers-reduced-motion: no-preference) and (min-width: 961px) { .left { animation: from-left 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) 0.05s both; } .right { animation: from-right 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) 0.1s both; } }

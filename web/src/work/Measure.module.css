@@ -8,7 +8,8 @@
 .complaint span { grid-row: 2; overflow: hidden; font: 500 14.5px/1.25 var(--text); text-overflow: ellipsis; white-space: nowrap; }
 .complaint svg { grid-row: 1 / 3; grid-column: 2; width: 13px; fill: none; stroke: var(--ink); stroke-width: 2; transition: transform 0.2s; }
 .complaint[data-open] svg { transform: rotate(180deg); }
-.complaint ul { position: absolute; left: 0; right: 0; top: 100%; margin: 0; padding: 2px 12px 10px; list-style: none; background: #e6cd9b; border-top: 1px dashed #7e6f4c; box-shadow: 0 12px 20px #14212a59; }
+.sheet { position: absolute; left: 0; right: 0; top: 100%; max-height: calc(100dvh - 210px); overflow: auto; padding: 2px 12px 10px; background: #e6cd9b; border-top: 1px dashed #7e6f4c; box-shadow: 0 12px 20px #14212a59; }
+.complaint ul { margin: 0; padding: 4px 0 0; list-style: none; }
 .complaint label { display: flex; gap: 9px; align-items: center; min-height: 38px; font: 500 15.5px/1.25 var(--text); cursor: pointer; }
 .complaint input { flex: none; width: 19px; height: 19px; accent-color: #1d3a6e; }
 
@@ -79,7 +80,7 @@
 }
 @media (max-width: 960px) {
   .column { height: auto; } .column > .readings { flex: none; } .links button { min-height: 40px; } .type input, .type button { height: 46px; } .readings li > button:nth-of-type(2) { width: 38px; height: 38px; right: 0; } .row { width: calc(100% - 30px); min-height: 44px; }
-  .complaint ul { position: static; box-shadow: none; } .complaint label { min-height: 44px; }
+  .sheet { position: static; max-height: none; box-shadow: none; } .complaint label { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .stand i, .complaint svg { transition: none; } }
 @media (prefers-reduced-motion: no-preference) { .row em { animation: stamp 0.3s cubic-bezier(0.2, 1.5, 0.4, 1); } }

@@ -2,7 +2,7 @@ import { inUse, packOf } from './packs'
 import type {
   Answer, MendAsk, MendPlan, BoardBuilt, BoardCard, BoardRead, BoardView, Breakable, Broken, CaseView, Challenge, ClosedCase, Coach, Compared,
   Checked, Debrief, Found, Interview, NewCase, Notes, Pack, Pair, Parsed, Question, Reading, ShelfBoard, Spot, Taken, Theory, Value,
-  Doubt, Seen,
+  Doubt, Seen, Heard, PhotoRead,
 } from './types'
 
 /** `status` 0 means the server could not be reached at all. */
@@ -87,6 +87,8 @@ export const api = {
   findBoard: (text: string) => call<Found>('POST', '/library/find', { text }),
   spots: (board: string) => call<Spot[]>('GET', `/boards/${seg(board)}/spots`),
   check: (board: string, readings: Taken[], symptoms: string[] = []) => call<Checked>('POST', `/boards/${seg(board)}/check`, { readings, symptoms }),
+  readPhoto: (image: string) => call<PhotoRead>('POST', '/library/photo', { image }),
+  listen: (board: string, text: string) => call<Heard>('POST', `/boards/${seg(board)}/listen`, { text }),
   askBoard: (board: string, question: Question) => call<Answer>('POST', `/boards/${seg(board)}/ask`, { ...question }),
   mend: (board: string, ask: MendAsk) => call<MendPlan>('POST', `/boards/${seg(board)}/mend`, { ...ask }),
   notes: (board: string, readings: Taken[] = []) => call<Notes>('POST', `/boards/${seg(board)}/notes`, { readings }),
