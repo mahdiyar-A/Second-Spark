@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from backend.ai import coach
 from backend.ai.lookup import answer
+from backend.ai.lookup.hazards import is_hazard
 from backend.ai.router import Router
 from backend.api import routes
 
@@ -456,8 +457,58 @@ def test_a_warning_is_marked_as_one(client):
     assert not said("what does U1 do")["alarm"]
 
 
-def test_dangerous_answers_never_reach_a_model(client):
-    from backend.ai.lookup.hazards import is_hazard
+DANGERS = """\
+my battery got fat
+the lipo pack is warm and has a sweet smell
+i pierced the battery by accident
+there was a pop and a bit of smoke
+i saw a spark when i plugged it in
+the chip melted
+regulator is burning hot, is that ok
+U1 is so hot i cant touch it
+can i hook 9V to the battery connector
+can i connect a 12 volt adapter to the JST plug
+is it fine to charge it while i sleep
+can i leave it charging when im at work
+fuse keeps blowing can i just solder over it
+can i replace the fuse with tin foil
+i put the chip in backwards should i just try it
+is it ok to poke the pins with a screwdriver while its on
+two pins got bridged with solder, does it matter
+i soldered the battery wires the wrong way round
+can i charge a normal AA battery with it
+can i solder on the board while it is plugged in
+can i measure resistance while its plugged in
+my battery is leaking
+can i use a different battery with reversed plug
+it sizzled when i powered it
+my lipo is swollen
+can I bypass the fuse"""
+HARMLESS = """\
+how hot does the regulator normally get
+which battery fits this board
+where is the fuse
+what does the fuse do
+what is a solder bridge
+how do i charge the battery
+how long does charging take
+can i power it from a 9V battery
+does the board get warm
+what is the smell of flux
+is U1 the hot one
+can i test the battery voltage with a meter
+what does SW1 do while charging
+what happens if the battery is empty
+is there a spark gap on it
+how do i know if the chip is the right way round
+can i touch the board
+what does burn-in mean
+can i use the 3.3 V pin and usb together"""
 
-    for words in ("my lipo is swollen", "it smells burnt", "can I bypass the fuse", "can I poke it with a screwdriver"):
-        assert is_hazard(words)
+
+def test_dangerous_words_get_a_fixed_answer_and_never_reach_a_model():
+    assert [q for q in DANGERS.splitlines() if not is_hazard(q)] == []
+
+
+def test_harmless_words_raise_no_alarm():
+    assert [q for q in HARMLESS.splitlines() if is_hazard(q)] == []

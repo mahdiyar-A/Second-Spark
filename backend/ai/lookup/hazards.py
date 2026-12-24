@@ -11,14 +11,14 @@ from backend.engine import safety
 
 from .board import capital, names
 from .complaints import _charger, _ohms
-from .compose import Look, cite
+from .compose import Look, cite, spare_of
 
 _CELL = r"(?:batter(?:y|ies)|cells?|li-?po(?:ly)?s?|li-?ion|18650)(?!\s*(?:charger|board|connector|pins?|gauge))"
-_SICK = r"(?:puffy|puffed|puffing|swollen|swelling|bulg\w+|bloated|dented|leak\w*|hiss\w*|punctured|pierced)"
+_SICK = r"(?:puffy|puffed|puffing|swollen|swelling|bulg\w+|bloated|dented|leak\w*|hiss\w*|punctur\w+|pierc\w+|fat|crushed|bent|sweet)"
 _BAD = r"(?:hot|smell\w*|smok\w*|burn\w*|warm\s+and)"
 _BURNT = (
-    r"\bsmok(?:e|es|ing|y)\b(?!\s*test)|\bon\s+fire\b|\bsizzl\w+|\bsparks?\b(?!\s*fun)|\b(?:burn\w*|toast\w*|melt\w*)\s+smell"
-    r"|\bsmell(?:s|ed|ing|y)?\b[^?.]{0,20}\b(?:burn\w*|hot|weird|toast\w*|funny|bad|smok\w*|melt\w*|like|of)\b"
+    r"\bsmok(?:e|es|ing|y)\b(?!\s*test)|\bon\s+fire\b|\bsizzl\w+|\bsparks?\b(?!\s*(?:fun|gap|plug))|\bsparked\b|\bmelt(?:ed|ing)\b|\b(?:burn\w*|toast\w*|melt\w*)\s+smell"
+    r"|\bsmell(?:s|ed|ing|y)?\b[^?.]{0,20}\b(?:burn\w*|hot|weird|toast\w*|funny|bad|smok\w*|melt\w*|like)\b|\bsmells?\s+of\b(?!\s+flux)"
     r"|\bsomething\s+smells\b|\b(?:it|part|chip|board)\s+(?:is|got|looks)\s+(?:burnt|melted|charred)\b"
 )
 _LOWER = r"(?:tweezers?|screw\s?drivers?|paper\s?clips?|knife|pliers|needle|pin\s+from|nail)"
@@ -26,7 +26,7 @@ _LOWER = r"(?:tweezers?|screw\s?drivers?|paper\s?clips?|knife|pliers|needle|pin\
 
 def _cell(look: Look) -> str:
     return (
-        "No. Stop now and do not charge or use that cell again. Take the power away, disconnect the cell if you can do it "
+        "Stop now, and do not charge or use that cell again. Take the power away, disconnect the cell if you can do it "
         "without bending it, and put it outside on stone or metal, away from anything that burns. A cell that is swollen, "
         "damaged or hot can catch fire even when nothing is connected. Take it to a battery recycling point, not the bin. "
         "Test the board later, from USB and without a cell."
@@ -36,7 +36,7 @@ def _cell(look: Look) -> str:
 def _burning(look: Look) -> str:
     desk, ref = look.desk, _charger(look)
     cell = " Take the battery off too, if there is one." if ref else ""
-    regs = [r for r in desk.regs][:2]
+    regs = [r for r, k in desk.kinds.items() if k == "regulator"][:2]
     after = ""
     if regs:
         after = f" If no line is shorted, look at {names(regs)} next{cite(look.part(regs[0]))}."
@@ -73,8 +73,12 @@ def _alone(look: Look) -> str:
 
 def _no_fuse(look: Look) -> str:
     desk = look.desk
-    if any(k == "fuse" for k in desk.kinds.values()):
-        return ""
+    if ref := next((r for r, k in desk.kinds.items() if k == "fuse"), ""):
+        return (
+            f"No. Never bridge {ref} or fit a bigger one{cite(look.part(ref))}. A fuse opens because too much current flows, "
+            f"and without it that current heats the board and the cable. Find what draws it first. {_ohms(look)} Then fit the "
+            f"same fuse again: {spare_of(look.spare(ref))}{cite(look.spare(ref))}."
+        )
     entry = desk.supply["net"]
     return (
         f"There is no fuse on this board, so there is nothing to bypass: {desk.line(entry)} goes straight from "
@@ -88,6 +92,39 @@ def _turned(look: Look) -> str:
         "No, do not power it to find out. A chip that is turned round gets power on pins that are not made for it, and that "
         "can kill it in a moment. Compare its pin 1 first, a dot or a cut corner on the chip, with the mark on the board. If "
         f"it is turned, take it off and fit it the right way before any power goes in. {_ohms(look)}"
+    )
+
+
+def _crossed(look: Look) -> str:
+    desk, ref = look.desk, _charger(look)
+    plus = (
+        f" On this board the plus side is {desk.line(desk.regs[ref]['out'])}{cite(look.part(ref))}."
+        if ref in desk.regs
+        else ""
+    )
+    return (
+        "Do not connect it. A battery the wrong way round can destroy parts at once, and a lithium cell can overheat. If it "
+        "was connected, take it off now and watch the cell for heat or swelling. Plugs of the same shape are sold with the "
+        f"wires in either order, so check plus and minus with a meter every time.{plus} Before you connect a good one the right "
+        f"way, look for a short. {_ohms(look)}"
+    )
+
+
+def _other_cell(look: Look) -> str:
+    ref = _charger(look)
+    if not ref:
+        return "No. There is no battery charger on this board, as far as the design shows. Never charge a cell from a plain supply line."
+    return (
+        f"No. {ref} is made for one kind only, a single 3.7 V lithium cell that is full at 4.2 V{cite(look.part(ref))}. Any other "
+        "battery gets the wrong voltage and is never told to stop, so it can leak, burst or catch fire."
+    )
+
+
+def _live(look: Look) -> str:
+    return (
+        "No, unplug it first, and take off any battery. An iron or a loose part can join two pads on a live board, and ohms "
+        "measured with the power on mean nothing and can harm the meter. Wait ten seconds after you unplug it, because "
+        "capacitors hold charge. The only thing to do with the power on is to measure volts."
     )
 
 
@@ -144,7 +181,8 @@ _SAID = tuple(
         ),
         (_BURNT, _burning),
         (
-            r"\b(?:hot|heats?\s+up|overheat\w*)\b[^?]*\b(?:now\s+no|now\s+it|went\s+(?:out|dead|dark)|died|stopped)\b",
+            r"\b(?:burning|red|smoking|scalding|insanely|extremely|very|really|too|super|crazy)\s+hot\b(?![^?]*\b(?:day|room|iron|air)\b)|\bhot\b[^?]*\bca?n['’]?t\s+(?:even\s+)?(?:touch|hold)\b"
+            r"|\b(?:hot|heats?\s+up|overheat\w*)\b[^?]*\b(?:now\s+no|now\s+it|went\s+(?:out|dead|dark)|died|stopped)\b",
             _burning,
         ),
         (
@@ -153,20 +191,39 @@ _SAID = tuple(
             _on_cell,
         ),
         (
-            r"\bcharg\w+\b[^?]*\b(?:over\s?night|asleep|sleep\w*|alone|unattended|while\s+i(?:['’]?m|\s+am)\s+(?:out|away|gone|at))\b"
+            r"\bcharg\w+\b[^?]*\b(?:over\s?night|asleep|sleep\w*|alone|unattended|(?:while|when)\s+i(?:['’]?m|\s+am)\s+(?:out|away|gone|at))\b"
             r"|\b(?:over\s?night|unattended)\b[^?]*\bcharg\w+",
             _alone,
         ),
-        (r"\b(?:bypass|bridge|jump(?:er)?|short|skip|wire\s+(?:over|across))\b[^?]{0,20}\bfuses?\b", _no_fuse),
+        (
+            r"\b(?:bypass|bridge|jump(?:er)?|skip|wire\s+(?:over|across))\b[^?]{0,20}\bfuses?\b"
+            r"|\bfuses?\b[^?]*\b(?:solder\s+over|foil|paper\s?clip|bigger\s+one|bridge\s+it|bypass\s+it|jumper\s+it)\b",
+            _no_fuse,
+        ),
         (
             r"\b(?:backwards?|wrong\s+way|rotated|turned\s+round|upside\s+down|reversed)\b[^?]*\b(?:power|plug|turn)\b[^?]*"
-            r"\b(?:check|test|see|try|find\s+out|anyway|first)\b",
+            r"\b(?:check|test|see|try|find\s+out|anyway|first)\b"
+            r"|\b(?:chip|ic|regulator|it)\b[^?]*\b(?:backwards?|wrong\s+way|rotated)\b[^?]*\b(?:just\s+try|try\s+it|risk\s+it|see\s+what)\b",
             _turned,
+        ),
+        (
+            r"\bbatter\w+\b[^?]*\b(?:backwards?|wrong\s+way|reversed?|swapped)\b|\b(?:backwards?|reversed?|swapped)\b[^?]*\bbatter\w+",
+            _crossed,
+        ),
+        (
+            r"\bcharg\w+\b[^?]*\b(?:AAA?s?|alkaline|coin\s+cells?|CR\d{4}|ni-?mh|ni-?cd|lead\s+acid|9\s?v\s+batter\w+|life-?po4?)\b"
+            r"|\b(?:AAA?s?|alkaline|CR\d{4}|ni-?mh|life-?po4?)\b[^?]*\b(?:re)?charg\w+",
+            _other_cell,
+        ),
+        (
+            r"\b(?:solder|desolder|replace|swap|remove|measure\s+(?:ohms|resistance)|ohms|resistance|continuity)\w*\b[^?]*"
+            r"\b(?:while|when|with)\b[^?]*\b(?:plugged\s+in|powered|power\s+(?:is\s+)?on|live|running|turned\s+on|its\s+on|it['’]?s\s+on)\b",
+            _live,
         ),
         (rf"\b(?:probe|poke|touch|measure|test|short|check)\b[^?]*\b{_LOWER}\b", _metal),
         (
-            r"\bsolder\s+(?:blobs?|bridged?s?|balls?|splash)\b|\bblobs?\s+(?:of\s+solder|between|across|on)\b|\baccidentally\s+bridged\b"
-            r"|\b(?:i|solder|have)\s+bridged\b",
+            r"(?<!what is a )(?<!what's a )\bsolder\s+(?:blobs?|bridged?s?|balls?|splash)\b|\bblobs?\s+(?:of\s+solder|between|across|on)\b|\baccidentally\s+bridged\b"
+            r"|\b(?:i|solder|have|got|are)\s+bridged\b(?!\s+(?:on\s+purpose))",
             _blob,
         ),
         (
