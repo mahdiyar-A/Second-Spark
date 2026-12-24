@@ -1636,6 +1636,13 @@ def _swap(look: Look) -> str:
                 f"original. Make sure you buy the {reg['volts']:g} V version in the same package.{cite(spare)}"
             )
             return " ".join(said)
+        named = next((w for w in re.findall(r"[A-Za-z]{2,}\d{3,}[\w.-]*", text) if len(w) >= 5), "")
+        if named and re.sub(r"[_\s]", "", part.value).upper().startswith(named.upper()):
+            return (
+                f"Yes, that is the part this board was drawn with. Buy the {reg['volts']:g} V version, since the same "
+                f"name is sold for other voltages, as {spare_of(spare)}.{cite(spare)} Match the dot or the wide tab to "
+                "the old one before you solder."
+            )
         return (
             f"The straight replacement is {spare_of(spare)}.{cite(spare)} Another one works if it "
             f"gives {reg['volts']:g} V, has the same pin order, needs less than {d['drop']:.2f} V of "

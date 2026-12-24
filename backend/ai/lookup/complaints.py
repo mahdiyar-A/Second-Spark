@@ -276,6 +276,69 @@ def _turned(look: Look) -> str:
     return f"{said} {_ohms(look)}"
 
 
+def _main(look: Look) -> str:
+    desk = look.desk
+    return next((r for r in desk.board.parts if re.search(r"runs (?:your|the) program", desk.jobs.get(r, ""))), "")
+
+
+def _restarts(look: Look) -> str:
+    """It starts, stops and starts again, so the power is there and something interrupts it."""
+    desk, rail = look.desk, _rail(look)
+    if _main(look) == "":
+        return ""
+    said = [
+        "A board that restarts is getting power, so think of a dip, not of a dead part. Try another cable and a "
+        "stronger supply first, with nothing else connected to the board. Then load a program that does almost nothing: "
+        "if that runs steadily, your own program is what restarts it."
+    ]
+    if spot := look.spot(f"V:{rail}"):
+        said.append(
+            f"If it still restarts, watch {desk.line(rail)} while it happens. It should stay at {spot.data['healthy']}"
+            f"{cite(spot)}, though a meter is too slow to show the shortest dips."
+        )
+    if caps := _caps(look, rail)[:3]:
+        said.append(
+            f"If it dips, look at the joints of {names([desk.supply['part'], *caps])}, which feed and steady that "
+            f"line{cite(look.net(rail))}."
+        )
+    return " ".join(said)
+
+
+def _chip_dead(look: Look) -> str:
+    """Rule everything else out first. A main chip is rarely the cause, and it is the hardest part to replace."""
+    desk, rail, ref = look.desk, _rail(look), _main(look)
+    if not ref:
+        return ""
+    said = [f"Rule out the rest first, because {ref} is the hardest part to replace{cite(look.part(ref))}."]
+    if spot := look.spot(f"V:{rail}"):
+        said.append(f"One: {desk.line(rail)} has to read {spot.data['healthy']}{cite(spot)}. Without that no chip can run.")
+    said.append(
+        "Two: hold its boot button or pin while you plug it in, and see if the computer or the programmer finds it. If it "
+        "answers, the chip lives and the program is the problem."
+    )
+    if ohms := look.spot(f"R:{rail}"):
+        said.append(
+            f"Three: unplugged, {desk.line(rail)} should read {good(ohms.data['healthy']).rstrip(',')} to ground"
+            f"{cite(ohms)}. A few ohms there can be a chip that shorted inside, or any other part on that line."
+        )
+    said.append("Good power, no short and no answer from it: then the chip, its clock or its joints are what is left.")
+    return " ".join(said)
+
+
+def _stuck(look: Look) -> str:
+    """The sensor answers with the same number each time."""
+    if not re.search(r"\bsensor|temperature|humidity|pressure", " ".join([look.asked.text, *look.desk.jobs.values()]), re.I):
+        return ""
+    bus = _bus(look)
+    if not bus:
+        return ""
+    return (
+        "A reading that never moves is most often no reading at all: the program asks, nothing answers, and it prints its "
+        f"empty value. Run a bus scan program first. If the scan finds nothing, the wiring is the problem. {bus} If the "
+        "scan does find it, look at how the program starts the sensor."
+    )
+
+
 def _dead(look: Look) -> str:
     return _next(look)
 
@@ -328,6 +391,20 @@ _SAID = tuple(
             r"\b(?:which|what)\s+parts?\b[^?]*\b(?:likely|usually|often|commonly|first|tend)\b[^?]*\b(?:fail|break|die|go\s+bad)\w*"
             r"|\bweak(?:est)?\s+(?:point|part|spot)s?\b",
             _weakest,
+        ),
+        (
+            r"\b(?:keeps?|kept|always|constantly|randomly|constant|random|every)\b[^?]*\b(?:re-?start|re-?boot|resett?)(?:s|ing)?\b"
+            r"|\b(?:re-?start|re-?boot|reset)(?:s|ing)\b[^?]*\b(?:itself|every|loop|constantly|randomly|time)\b|\bboot\s*-?loop",
+            _restarts,
+        ),
+        (
+            r"\b(?:main\s+chip|micro-?controller|mcu|processor|cpu)\b[^?]*\b(?:dead|fried|broken|bad|gone|alive|killed)\b",
+            _chip_dead,
+        ),
+        (
+            r"\b(?:temperature|humidity|pressure|value|reading|sensor|it)\b[^?]*\b(?:always|only|just|stuck|constantly)\b"
+            r"[^?]*(?:\b(?:zero|same|nan)\b|(?<![\d.])-?(?:0|1|127|255|85)\b(?![.\d]|\s*[a-zµΩ]))",
+            _stuck,
         ),
         (
             r"\b(?:totally|completely|just|suddenly|now|is|it's|its)\s+dead\b|\bno\s+(?:sign\s+of\s+)?life\b|\bnothing\s+(?:works|happens)\b"

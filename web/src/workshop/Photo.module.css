@@ -1,6 +1,6 @@
 .table { width: min(1180px, 100%); max-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: center; gap: 44px; }
 .print { position: relative; margin: 0; padding: 15px 15px 13px; background: #fbfaf4; box-shadow: 0 2px 0 #c9cbc2, 0 14px 26px #14212a66; rotate: -1.4deg; }
-.shot { position: relative; overflow: hidden; display: grid; place-items: center; height: min(46dvh, 400px); background: #26333b; } .shot img { width: 100%; height: 100%; object-fit: contain; }
+.shot { position: relative; overflow: hidden; display: grid; place-items: center; background: #26333b; } .shot img { display: block; max-width: 100%; min-height: 130px; max-height: min(48dvh, 420px); object-fit: contain; }
 .beam { position: absolute; top: 0; bottom: 0; left: 0; width: 8px; background: #fff2c4; box-shadow: 0 0 24px 11px #ffd46a99; opacity: 0; }
 .print[data-busy] .beam { opacity: 1; animation: sweep 1.7s ease-in-out infinite alternate; } @keyframes sweep { to { left: calc(100% - 8px); } }
 .print figcaption { min-height: 58px; padding-top: 10px; font: 500 21px/1.2 var(--hand); color: #1d3a6e; } .print figcaption b { font: 600 14.5px/1.2 var(--text); color: var(--ink); }
@@ -17,7 +17,7 @@
 .wait { display: grid; gap: 9px; margin: 14px 0 6px; padding: 0; list-style: none; } .wait li { height: 58px; border-radius: 3px; background: linear-gradient(100deg, #e4e9e7 30%, #f7f9f6 50%, #e4e9e7 70%) 0 0 / 300% 100%; animation: shimmer 1.5s linear infinite; } .wait li:nth-child(2) { opacity: 0.7; } .wait li:nth-child(3) { opacity: 0.4; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @media (max-width: 960px) {
-  .table { grid-template-columns: minmax(0, 1fr); max-height: none; gap: 24px; padding-top: 14px; } .print { width: min(100%, 520px); justify-self: center; } .shot { height: 34dvh; } .slip { max-height: none; }
+  .table { grid-template-columns: minmax(0, 1fr); max-height: none; gap: 24px; padding-top: 14px; } .print { width: min(100%, 520px); justify-self: center; } .shot img { max-height: 44dvh; } .slip { max-height: none; }
   .found button { grid-template-columns: 68px minmax(0, 1fr); padding: 9px 11px; } .found svg { max-width: 68px; } .found em { grid-row: 3; grid-column: 2; justify-self: start; margin-top: 7px; }
 }
 @media (prefers-reduced-motion: reduce) { .print[data-busy] .beam, .wait li { animation: none; } .found button { transition: none; } }

@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from backend.ai import coach
 from backend.ai.lookup import answer
 from backend.ai.router import Provider, Router, providers_from_env
-from backend.api import routes
+from backend.api import bench, routes
 
 PICTURE = "data:image/jpeg;base64,/9j/4AAQ"
 
@@ -63,6 +63,17 @@ def test_a_photo_goes_to_a_model_that_can_see_and_finds_the_board(client):
     assert "Feather M0" in said["matches"][0]["name"]
     assert said["draft"]["makers"] == [{"marking": "SPX3819-3.3", "into": 5.0, "out": 3.3}]
     assert said["draft"]["plug"] == "Micro USB" and said["draft"]["chips"] == ["ATSAMD21G18"]
+
+
+def test_the_labels_of_parts_tell_sister_boards_apart(client):
+    model({"chips": [{"marking": "ATSAMD21G18"}], "prints": ["R12", "C14", "U5", "U6"]})
+    first = photo(client).json()["matches"][0]["id"]
+    held = [
+        set(routes.model_of(c["id"]).board.parts) & {"R12", "C14", "U5", "U6"}
+        for c in bench._shelf()
+        if "samd21" in str(c["chip"]).lower()
+    ]
+    assert len(set(routes.model_of(first).board.parts) & {"R12", "C14", "U5", "U6"}) == max(map(len, held))
 
 
 def test_a_board_nobody_knows_gets_a_map_and_no_match(client):

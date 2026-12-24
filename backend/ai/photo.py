@@ -6,6 +6,7 @@ A photo cannot show which pads are joined, so nothing here claims to know the ci
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 from . import coach
 
@@ -17,7 +18,8 @@ You read a photo of a circuit board for somebody who wants to repair it. Reply w
 "lights": 0, "marks": [{"what": "", "where": ""}]}
 - board: false when the photo shows no circuit board.
 - name: the name of the board or its maker, only when it is printed on it.
-- prints: words printed on the board itself that help to recognise it, at most 12. Not the labels of single pins.
+- prints: words printed on the board itself that help to recognise it, at most 12. Add a few labels of parts, \
+such as R7 or SW1. Not the labels of single pins.
 - chips: what is printed on each black part you can really read, at most 8. "is" is "regulator" for a voltage \
 regulator, otherwise "chip".
 - plug: where power comes in, one of: USB-C, Micro USB, Barrel jack, Battery, Screw terminals, Two wires. Empty when \
@@ -49,7 +51,7 @@ def _same_chip(mark: str, chip: str) -> bool:
     return min(len(a), len(b)) >= 5 and any(c.isdigit() for c in b) and (a.startswith(b) or b.startswith(a) or b in a)
 
 
-def matches(seen: dict, cards: list[dict]) -> list[dict]:
+def matches(seen: dict, cards: list[dict], labels: Callable[[str], set[str]] | None = None) -> list[dict]:
     """Boards from the library that fit what was read, best first. Each says why."""
     printed = _tokens(" ".join([seen["name"], *seen["prints"]]))
     marks = [c["marking"] for c in seen["chips"]] + seen["prints"]
@@ -59,7 +61,7 @@ def matches(seen: dict, cards: list[dict]) -> list[dict]:
         shared = name & printed
         whole = len(shared) / len(name) if name else 0
         chip = next((m for m in marks if card["chip"] and _same_chip(m, card["chip"])), "")
-        others = [w for w in card.get("words", []) if any(_same_chip(m, w) for m in marks) and w != card["chip"]]
+        others = [w for w in card.get("words", []) if any(_same_chip(m, w) for m in marks) and not _same_chip(w, card["chip"])]
         weight = 6 * whole * (len(shared) > 1 or whole == 1) + 3 * bool(chip) + min(len(others), 2)
         if weight < 3:
             continue
@@ -77,6 +79,10 @@ def matches(seen: dict, cards: list[dict]) -> list[dict]:
             line = ", and ".join([", ".join(why[:-1]), why[-1]]) if len(why) > 1 else why[0]
             found.append((weight + 0.5 * colour, card, line[0].upper() + line[1:] + "."))
     found.sort(key=lambda f: (-f[0], len(f[1]["name"])))
+    read = {p for p in seen["prints"] if re.fullmatch(r"[A-Z]{1,4}\d{1,3}", p)}
+    if labels and len(read) > 2 and len(found) > 1:  # sister boards share a chip, but not every part label
+        close = [(v + 1.5 * len(read & labels(c["id"])) / len(read), c, w) for v, c, w in found[:8]]
+        found = sorted(close, key=lambda f: -f[0])
     best = found[0][0] if found else 0
     return [{"id": c["id"], "name": c["name"], "why": w} for v, c, w in found[:3] if v >= 0.6 * best]
 
@@ -128,7 +134,9 @@ def tidy(data: dict) -> dict:
     }
 
 
-def read(image: str, cards: list[dict], case_id: str) -> dict | None:
+def read(
+    image: str, cards: list[dict], case_id: str, labels: Callable[[str], set[str]] | None = None
+) -> dict | None:
     """None when no AI service could look at it."""
     router = coach.get_router()
     messages = [
@@ -151,7 +159,7 @@ def read(image: str, cards: list[dict], case_id: str) -> dict | None:
     return {
         "board": reply.data.get("board") is not False,
         "seen": seen,
-        "matches": [] if empty else matches(seen, cards),
+        "matches": [] if empty else matches(seen, cards, labels),
         "draft": draft(seen),
         "source": reply.source,
     }

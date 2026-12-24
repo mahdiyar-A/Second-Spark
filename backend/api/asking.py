@@ -161,7 +161,14 @@ def read_photo(sent: Photo) -> dict:
     """What an AI can read on a photo of a board, and which boards of the library fit. The photo is not kept."""
     if not answering._may_call():
         raise HTTPException(429, "Many people are asking at once. Wait a few minutes, or write down what you see.")
-    got = photo.read(sent.image, _cards(), case_id=f"photo/{int(time.time() // 600)}")
+    from . import routes
+
+    got = photo.read(
+        sent.image,
+        _cards(),
+        f"photo/{int(time.time() // 600)}",
+        lambda board_id: set(routes.model_of(board_id).board.parts),
+    )
     if got is None:
         raise HTTPException(503, _NO_EYES)
     if not got["board"]:
