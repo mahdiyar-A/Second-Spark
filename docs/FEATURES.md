@@ -54,10 +54,29 @@ If you have a working one, it is the reference. Read the same spots on both, in 
 
 - **What every spot should read.** Press a pad, a line or a part to see its healthy range, how to measure it and why it reads that.
 - **Say what is wrong in your own words.** *"The light is on but my code won't run. 3.3 V reads 0.1 V."* It is turned into signs and readings, each with a tick box. Slang, `3v3`, `4k7`, `400mV` and decimal commas are understood. Remarks about some other board are left out.
-- **Type what your meter shows.** Each reading is marked fine, too low or too high at once, pinned to the pad, and weighed.
+- **Type what your meter shows.** Each reading is held against a healthy board of the same design, marked fine, too low or too high at once, pinned to the pad, and weighed. This works for all 166 boards and for your own design file. The healthy values are solved from the circuit.
 - **Suspects so far**, with odds that move on every reading.
-- **Notes about this board** that are worth knowing before you start, such as a power light that stays on when the regulator is dead.
+- **Notes about this board**, described [below](#notes-about-this-board).
 - **Parts and lines**, a searchable list that says in plain words what each one does.
+
+![A reading held against a healthy ESP32 board](img/healthy.webp)
+
+### Notes about this board
+
+Three to five short notes are worked out from the circuit when you open a board. Each has a source you can press.
+
+| Note | Real example |
+|---|---|
+| What to measure first | *ESP32 board:* ohms to ground from the 5 V from USB. Healthy is more than 1.50 kΩ, and almost nothing means a short |
+| The part a lot hangs on | *Uno-style board:* if the small resistor R2 opens, all five supply lines go down with the plug that way up |
+| A light that can fool you | *ESP32 board:* D2 stays on when the regulator U3 gives nothing |
+| Protection it does without | *ESP32 board:* no fuse. A short in C1 would pull 1.5 A, and only the charger would limit it |
+| What should feel warm | *Uno-style board:* nothing on its own. The regulator U4 heats up only when you draw power from it |
+| A healthy reading that looks wrong | *Adafruit Feather M0 Basic:* R3 is marked 100k and reads 56.5 kΩ, because the meter also finds a way around it |
+
+Once you have readings, the notes start with what those say and which one to take next.
+
+![Notes about the ESP32 board](img/notes.webp)
 
 ---
 
@@ -98,10 +117,30 @@ The work card is made for your exact part:
 
 - **Before:** why this part, what to check first (a cracked joint needs no new part), what to order and what may stand in for it, and which way round it goes.
 - **Swap:** step by step for the tools you ticked, whether iron, hot air, tweezers, braid or bench supply.
-- **I am stuck** on every step: it will not come off, a pad lifted, it still reads short.
+- **I am stuck** on every step, described [below](#i-am-stuck).
 - **Prove it:** the readings to take again, with before and after side by side.
 
 If the swap did not help, that is evidence. The part drops down the list and the search goes on.
+
+### I am stuck
+
+Say what happened, or pick a common trouble. The answer is about your part on your board, and the pads it means light up.
+
+| Trouble | What you get |
+|---|---|
+| A pad came off | Which line it was on, and the nearest other pad on that line to run a wire to, with the distance |
+| It will not come off | Which end holds, because it joins ground, and how to get more heat into it |
+| It still reads short | Which neighbours on that line to look at next, in order |
+| It went in the wrong way round | Where pin 1 belongs, and whether the part can still be trusted |
+| Two pins are bridged | How to clear it, and how to check that the pins are apart |
+| Solder will not stick | What to clean, and what to heat first |
+| The part is lost, or not to be had | The exact part, and what may stand in for it |
+| Only an iron, no hot air | Whether an iron is enough for this part, and how |
+| Smoke | Unplug it first. This answer is fixed text and never waits for a model |
+
+![A pad came off, and the nearest place for a wire is shown](img/stuck.webp)
+
+The facts come from the board file and the solved circuit. A model may answer in better words, and what it writes is checked first.
 
 ---
 

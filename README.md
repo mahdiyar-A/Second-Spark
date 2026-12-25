@@ -4,10 +4,10 @@
 
 # Second Spark
 
-**Your board stopped working. Find the part that failed.**
+## The light is on. The board is dead. The light is lying.
 
-Tell it what happened, touch your meter where it points, and watch the list of suspects shrink to one part.<br>
-Then it shows you how to fix it, and which reading proves the fix worked.
+**Second Spark finds the one part that killed your board, walks you through replacing it, and makes the meter prove it.**<br>
+To hunt it down, all you need is a cheap multimeter.
 
 [![CI](https://github.com/mahdiyar-A/Second-Spark/actions/workflows/ci.yml/badge.svg)](https://github.com/mahdiyar-A/Second-Spark/actions/workflows/ci.yml)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
@@ -19,47 +19,50 @@ Then it shows you how to fix it, and which reading proves the fix worked.
 
 ### [Open the live bench](https://second-spark-blue.vercel.app)
 
-[The problem](#the-problem) · [How it works](#how-it-works) · [What makes it different](#what-makes-it-different) · [Features](#features) · [Results](#results) · [Run it](#run-it-yourself) · [Docs](#documentation)
+[The problem](#a-few-cents-killed-it-the-whole-board-gets-binned) · [How it works](#dead-to-fixed-in-five-moves) · [The lie detector](#we-built-an-ai-then-we-built-a-lie-detector-for-it) · [Repair help](#it-does-not-leave-you-at-replace-u3) · [Features](#everything-it-can-do) · [Results](#it-finds-the-part) · [Run it](#run-it-yourself) · [Docs](#documentation)
 
 <br />
 
 <img src="docs/img/demo.gif" alt="A repair from start to finish: the suspects shrink from 27% to over 99% as readings come in, the regulator is named, swapped and measured again" width="100%" />
 
-<sub>A fault from start to finish on an ESP32 board. Five answers, one part, and a reading that proves the repair.</sub>
+<sub>Five answers. One part. One reading that proves it. A simulated fault on a real ESP32 board design.</sub>
+
+<br />
+
+| 166 | 7,805 | 95.4% | 0.4% |
+|:---:|:---:|:---:|:---:|
+| real board designs, solved and ready | places it can send your probe | [right part named](#it-finds-the-part), in simulation | confident and wrong |
 
 </div>
 
 ---
 
-## The problem
+## A few cents killed it. The whole board gets binned.
 
-A board dies. The part that failed often costs a few cents. The board goes in the bin anyway, because **nobody can tell which part it was**.
+One tiny part dies, and a good board goes in the bin with it. Not because it cannot be fixed. Because **nobody can tell you which part it was**.
 
-Finding it is a skill most people never get to learn. You need to know where to put the probes, what a healthy board would read there, and what it means when yours reads something else. Without that, a multimeter is a box that shows numbers.
+- **62 million tonnes** of electronics were thrown away in 2022. Only **22.3%** was documented as properly recycled ([UN Global E-waste Monitor 2024](https://unitar.org/about/news-stories/press/global-e-waste-monitor-2024-electronic-waste-rising-five-times-faster-documented-e-waste-recycling)).
+- At community repair events, with experienced volunteers at the table, **53%** of electronic products get fixed on the day ([Open Repair Alliance data, via PIRG](https://pirg.org/edfund/?p=14667)).
 
-- The world threw away **62 million tonnes** of electronics in 2022, and only **22.3%** was documented as properly collected and recycled ([UN Global E-waste Monitor 2024](https://unitar.org/about/news-stories/press/global-e-waste-monitor-2024-electronic-waste-rising-five-times-faster-documented-e-waste-recycling)).
-- At community repair events, where volunteers know what they are doing, **53%** of electronic products get fixed on the day ([Open Repair Alliance data, via PIRG](https://pirg.org/edfund/?p=14667)).
+And look at what you have to fight it with:
 
-What people reach for today does not close the gap:
-
-| What you try | Why it falls short |
+| What you try | What you get |
 |---|---|
-| A search or a forum | Somebody else's board, somebody else's fault, and an answer three days later |
-| A general chatbot | Has never seen your circuit. It makes up part numbers and voltages, and sounds just as sure when it is wrong |
-| The schematic | Tells you how the board is wired, not where to measure or what your reading means |
-| Swapping parts until it works | Slow, costs money, and each swap can break something else |
+| A forum | Somebody else's board, somebody else's fault, three days later |
+| A chatbot | It has never seen your circuit. It invents a voltage and says it with a straight face |
+| The schematic | How it is wired. Not where to measure, or what your reading means |
+| Swapping parts until it works | A slow, expensive guess |
+| **Second Spark** | **This pad. This reading. This part. Here is how to replace it** |
 
-The longer version is in [docs/PROBLEM.md](docs/PROBLEM.md).
+The full story is in [docs/PROBLEM.md](docs/PROBLEM.md).
 
-## How it works
+## Dead to fixed in five moves
 
-**The AI listens and explains. The circuit and your meter decide.**
-
-1. **Find your board.** Pick one of 166, upload its design file, show a photo, or write down what you can see.
-2. **Say what happened.** *"The light is on but my code won't run. 3.3 V reads 0.1 V."* Your words become signs and readings, and you confirm each one.
-3. **Measure where it points.** It shows the exact pad, the meter setting, and what a healthy board reads there. Each next test is the one expected to tell you the most for the least effort and risk.
-4. **Watch the suspects shrink.** Every reading moves every part up or down. A part is named only when the readings support it, and if they do not, it says so.
-5. **Fix it and prove it.** What to order, which way round it goes, how to swap it, and the readings to take again. A swap that did not help counts as evidence too.
+1. **Drop your board in.** Pick one of 166, upload the design file, show a photo, or just describe what you see.
+2. **Say it like a human.** *"The light is on but my code won't run. 3.3 V reads 0.1 V."* It hears the signs and the readings. You tick what is right.
+3. **Touch where it points.** The exact pad, the meter setting, and what a healthy board reads there. It goes for the test that tells you the most for the least effort.
+4. **Watch the suspects fall.** Every reading moves every part. The innocent sit down. One is left standing.
+5. **Fix it. Prove it.** What to order, how to swap it, and the reading that shows it worked: 0.10 V before, 3.29 V after.
 
 <table>
   <tr>
@@ -72,47 +75,106 @@ The longer version is in [docs/PROBLEM.md](docs/PROBLEM.md).
   </tr>
 </table>
 
-## What makes it different
+## It does not guess. It solves your circuit.
 
-**It solves your circuit instead of guessing about it.** Second Spark reads the board's design file, builds an electrical model of it, and solves it, healthy and with each likely fault. So it knows what *this* pad on *this* board should read, and what it would read if *that* capacitor were shorted.
+Second Spark reads the board's design file, builds the circuit in memory, and solves it. Then it breaks it, part by part, and solves it again.
 
-**The AI is not allowed to decide.** A language model never names the faulty part. Its reading of your complaint can shift a suspect by a factor of two at most, and your measurements outweigh that quickly.
+So it knows what *this* pad on *this* board should read, and what it would read if *that* capacitor were shorted. When you type a number, it already knows who could have caused it.
 
-**Every AI sentence is checked before you see it.** Code compares part names, line names, numbers and accusations with the board and your readings. A sentence that does not match is thrown out, and the app says why. There is a button to try fooling it yourself:
+## We built an AI. Then we built a lie detector for it.
+
+The AI listens, explains and helps. **It never gets to accuse a part.** The circuit and your meter do that.
+
+And every sentence it writes is interrogated before you see it. Wrong part? Made-up voltage? Accusation your readings do not support? **Rejected**, with the reason. Go on, try to sneak a lie past it:
 
 <div align="center">
 <img src="docs/img/checker.webp" alt="The claim that the 3.3 V rail reads 7.2 V is stamped Rejected, because no reading in this case has that voltage" width="820" />
 </div>
 
-**It works with no AI at all.** Every AI job has a rule-based version behind it. If no model answers, the repair goes on. Only reading a photo needs one.
+- **Pull the plug on the AI and the repair goes on.** Every AI job except reading photos has a version that runs on rules alone.
+- **It can say "not solved".** It names a part when the evidence is in, never to look clever.
+- **Safety is never generated.** Swollen battery? Smoke? You get fixed words that no model may touch, before anything else.
 
-**It knows when to stop.** One part of the probability is always kept for "something not on the list". When the tests cannot settle it, the answer is *not solved*, along with who is still in the running.
+## Your broken board, against a perfect one
 
-**Safety is never generated.** Warnings about batteries, burning smells and shorts are fixed text that comes first and that no model may reword. Mains-powered devices are refused.
+A number on a meter means nothing until you know what it should be. Second Spark knows. Two ways:
 
-## Features
+| | You have | It compares with |
+|---|---|---|
+| **Against the design** | One broken board, and its design: one of the 166 in the library, or your own file | What a healthy board of that design reads at each spot, solved from its circuit |
+| **Side by side** | A broken board and a working one. No file needed | The working board, spot by spot, in diode, ohms or volts |
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/img/healthy.webp" alt="0.10 V on the 3.3 V rail is marked too low, because a healthy board reads 3.13 V to 3.46 V" /><br /><sub><b>Against the design.</b> You type 0.10 V. Healthy is 3.13 V to 3.46 V, so it is marked <i>Too low</i> and the suspects move.</sub></td>
+    <td width="50%"><img src="docs/img/compare.webp" alt="Two boards measured at the same five spots, with a short found on one" /><br /><sub><b>Side by side.</b> Each spot is the same, shorted, open, missing, low or high, and it says where to go next.</sub></td>
+  </tr>
+</table>
+
+### Every board has its secrets
+
+Open a board and it tells you the traps before you fall into them, worked out from that board's own circuit:
+
+> **ESP32 board:** The light D2 can fool you. It stays on when the regulator U3 gives nothing, so a lit board can still have no 3.3 V.
+>
+> **Uno-style board:** The small resistor R2 matters more than it looks. It tells a USB-C charger to switch on its 5 V. If it opens, all five supply lines go down with the plug that way up.
+>
+> **Adafruit Feather M0 Basic:** R3 is marked 100k, but on the board a healthy one reads 56.5 kΩ, because the meter also finds a way around it.
+
+## It does not leave you at "replace U3"
+
+Finding the part is half the job. This is the other half, written for your part, on your board, with the tools you own.
+
+1. **Check first.** The one check that can still save a good part.
+2. **Order the right one.** Value, package, rating, and what may stand in for it.
+3. **Swap it.** It lights up pin 1, warns which pad soaks up the heat, and names the parts to keep your tip away from.
+4. **Prove it.** The same readings again, before and after. Not fixed? It already knows who is next.
+
+### Ripped a pad off? It has a plan for that.
+
+Hit *I am stuck* on any step. Real answers, for the regulator U3 on the ESP32 board:
+
+| You say | It answers |
+|---|---|
+| *Pad 2 came off* | That pad is on the 3.3 V rail. The nearest place on the same line is C8 pad 1, about 4 mm away. Run a thin insulated wire there |
+| *It will not come off* | More heat, not more force. Pad 1 joins ground, which carries the heat off, so that is the end that holds |
+| *I only have an iron* | An iron is enough for this one. U4 and R6 sit right beside it, so watch the tip |
+| *I put it in the wrong way round* | If it already had power that way, do not turn it and use it again. Fit a new one, and measure ohms to ground before you plug in |
+| *It still reads short* | Look for a bridge between its pads, then go on along the 3.3 V rail: U2 is next, then C8, C5 and C6 |
+
+<div align="center">
+<img src="docs/img/stuck.webp" alt="A pad came off during the repair: the work card names the nearest pad on the same line, and both light up on the board" width="820" />
+<br /><sub>A pad came off. Both ends of the wire that saves it light up on the board.</sub>
+</div>
+
+The facts come from the board file and the solved circuit. The AI puts them in plain words, helps when you are stuck, and goes through the same lie detector.
+
+## Everything it can do
 
 **Get your board on the bench**
-- **A library of 166 real open designs** with 4,532 parts and 7,805 places to put a probe. Uno and Nano styles, ESP32, RP2040, STM32, Adafruit, SparkFun, Olimex and more.
+- **166 real open designs, 4,532 parts, 7,805 places to put a probe.** Uno and Nano styles, ESP32, RP2040, STM32, Adafruit, SparkFun, Olimex and more.
 - **Search by description.** *"the small blue one with USB-C that charges a battery"*.
 - **Upload a design file:** KiCad, Eagle, EasyEDA, IPC-D-356 (Altium and others) or plain-text boardview.
-- **Show it a photo.** It reads the markings, names the likely boards, and starts a map if none fits.
+- **Show it a photo.** It reads the tiny print on the chips, names the likely boards, and starts a map if none fits.
 - **No file, no photo?** Write down the plug, regulators and chips you can see, and it becomes a map to measure against.
 
 **Find the fault**
 - **A drawn board, not a list.** Every part and pad is where it really is, with a loupe, both sides, and probes that point to the spot.
 - **Suspects with odds** that update on every reading, and the evidence for and against each one.
 - **The next best test**, with the reason it was picked. Or choose your own.
+- **Compare with a healthy design.** Each reading is marked fine, too low or too high for that exact spot.
 - **Compare two boards.** One works, one does not? Read the same spots on both and see where they differ. No design file needed.
+- **Notes for this board:** what to measure first, which light can fool you, which small part takes everything down with it.
 
 **Ask and learn**
 - **Ask anything about this board.** Answers carry numbered sources that light up the part they mean. Published questions on Electronics Stack Exchange can be searched too.
-- **What if a part fails?** Break any part on a simulated twin and see every reading, line and light that changes.
-- **Hide a fault for a friend** and send them the link.
+- **Kill a part on purpose.** *What if a part fails?* breaks it on a simulated twin and shows every reading, line and light that changes.
+- **Break a board and dare a friend to fix it.** Hide a fault, send the link. The link gives nothing away.
 - **Three demos** on real designs, if you have no broken board at hand.
 
 **Fix it and keep the record**
-- **Work cards** for your exact part and the tools you own, with an *I am stuck* button on every step.
+- **Work cards** for your exact part and the tools you own: what to check first, what to order, which way round it goes.
+- **I am stuck** on every step: a lifted pad, a part that will not move, a bridge, a lost part, still short.
 - **Swap and retest**, with before and after side by side.
 - **Versions.** Every step is saved, so you can go back and try another idea.
 - **Correct the board** when your part value or healthy range differs from the design.
@@ -126,15 +188,15 @@ The longer version is in [docs/PROBLEM.md](docs/PROBLEM.md).
   </tr>
   <tr>
     <td width="50%"><img src="docs/img/ask.webp" alt="An answer about the regulator with numbered sources" /><br /><sub><b>Ask.</b> The numbers come from this board's solved circuit, and each one has a source.</sub></td>
-    <td width="50%"><img src="docs/img/compare.webp" alt="Two boards measured at the same five spots, with a short found on one" /><br /><sub><b>Compare.</b> A working board is the only reference you need.</sub></td>
+    <td width="50%"><img src="docs/img/notes.webp" alt="Three notes about the ESP32 board, one of them that its power light can stay on with no 3.3 V" /><br /><sub><b>Board notes.</b> Worth knowing before you pick up the meter.</sub></td>
   </tr>
 </table>
 
 Every feature in detail: [docs/FEATURES.md](docs/FEATURES.md).
 
-## Results
+## It finds the part
 
-700 random faults were hidden on 7 simulated boards: 630 it could name, and 70 it had never been told about. It had to work each one out by asking for readings, from a meter with noise, part tolerances and slipped probes.
+We hid 700 random faults on 7 simulated boards, gave it a noisy meter with slipping probes, and let it hunt.
 
 | | Second Spark | Same engine, tests in random order |
 |---|---|---|
@@ -142,9 +204,10 @@ Every feature in detail: [docs/FEATURES.md](docs/FEATURES.md).
 | **Confident and wrong** | **0.4%** | 1.0% |
 | **Readings needed** | **5.7** | 12.2 |
 
-With three times the noise and slips, it still names the right part 87.9% of the time. On all 70 faults it had never been told about, it correctly refused to name a part.
+- **Triple the noise, still 87.9%.**
+- **70 of the 700 were faults it had never been told about.** It could have bluffed. It refused to blame anyone, 70 out of 70 times.
 
-These faults are simulated, and healthy values are calculated from each design rather than measured. It has not been used on a real broken board yet. The method, the per-board numbers and every miss are in [docs/BENCHMARK.md](docs/BENCHMARK.md).
+<sub>All faults are simulated. 95.4% is of the 630 faults of kinds it knows, 0.4% is of all 700. Method, per-board numbers and every miss: <a href="docs/BENCHMARK.md">docs/BENCHMARK.md</a>.</sub>
 
 ## Architecture at a glance
 
