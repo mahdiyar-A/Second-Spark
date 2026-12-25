@@ -19,7 +19,7 @@ Then it shows you how to fix it, and which reading proves the fix worked.
 ![Models](https://img.shields.io/badge/AI-free%20tier%20%26%20open%20weights-f6ae1c)
 ![License: MIT](https://img.shields.io/badge/license-MIT-14212a)
 
-### [Open the live bench](https://second-spark-blue.vercel.app)
+### [Open the live bench](https://second-spark-blue.vercel.app) · [Watch the demo video](https://youtu.be/xiyKOEyr-Js)
 
 [Try these first](#eight-things-to-try-first) · [The problem](#the-problem) · [How it works](#how-it-works) · [What makes it different](#what-makes-it-different) · [Features](#features) · [Results](#results) · [Run it](#run-it-yourself) · [Docs](#documentation)
 
