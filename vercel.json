@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
-    "backend/api/routes.py": { "maxDuration": 30, "excludeFiles": "{tests/**,bench/**,web/node_modules/**,web/src/**,web/e2e/**}" }
+    "backend/api/routes.py": { "maxDuration": 30, "excludeFiles": "{tests/**,bench/**,docs/**,web/node_modules/**,web/src/**,web/e2e/**}" }
   }
 }
