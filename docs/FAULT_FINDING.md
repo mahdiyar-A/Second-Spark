@@ -1,6 +1,19 @@
 # How a fault is found
 
-No language model is involved in anything on this page.
+[Solve it healthy](#1-solve-the-healthy-board) · [Solve every fault](#2-solve-every-fault) · [Weigh each reading](#3-weigh-each-reading) · [Pick the next test](#4-pick-the-next-test) · [Decide](#5-decide-or-do-not) · [Prove it](#6-prove-it) · [A real case, number by number](#a-real-case-number-by-number) · [Limits](#limits)
+
+---
+
+**It breaks your board in every way it knows before you pick up the meter.** The built-in boards have 16 to 41 listed faults each, and every one is solved up front. Then it asks for the one reading that tells those ways apart. No language model is involved in anything on this page.
+
+```mermaid
+flowchart LR
+    A["Solve it<br/>healthy"] --> B["Solve it with<br/>every fault"] --> C["Your<br/>reading"] --> D["Weigh<br/>every part"] --> E{"Enough?"}
+    E -->|no| F["Next best<br/>test"] --> C
+    E -->|yes| G["Name it, swap it,<br/>prove it"]
+```
+
+![Three moments of one case: the regulator climbs from 27% to 98%](img/show/suspects.webp)
 
 ## 1. Solve the healthy board
 
@@ -69,9 +82,25 @@ If no useful test is left, or after 14 answers, the case ends as **not solved**,
 
 After a swap, the bad reading is taken again along with the complaint itself. If it is healthy, the case closes. If not, that part drops to a fraction of its odds, because a new part could still be badly fitted, and the search goes on.
 
+## A real case, number by number
+
+The ESP32 board with a dead regulator U3, on the workbench. The owner says the program does not run.
+
+| What came in | U3, no output | Next in line | Why it moved |
+|---|---|---|---|
+| "The program does not run" | 23% | J1, broken power contact, 13% | Regulators fail often, but many faults do this |
+| 3.3 V rail reads **0.10 V** | 39% | J1, 10% | Something keeps 3.3 V away |
+| 5 V from USB reads **5.00 V** | 65% | U2 shorted, 7% | Power gets in, so the plug is cleared |
+| 5 V line to ground reads **12.5 kΩ** | 73% | U2 shorted, 7% | No short on the way in |
+| 3.3 V line to ground reads **13.6 kΩ** | **97%** | | No short behind it either. Only U3 is left |
+
+Every one of these readings is ordinary. What matters is the order, and what each one rules out. You can [walk through it yourself](DEMO.md#1-the-light-is-lying).
+
 ## Limits
 
 - **Healthy values are calculated**, not measured on a real board. Leakage through chips makes some ohms readings uncertain, and those spots are marked.
 - **One fault at a time.** Two at once may end as *not solved*.
 - **Steady DC only.** No timing, signals or software.
 - **Library boards** have facts worked out from the file. The seven in `boards/` were checked by hand.
+
+Next: [how well it works](BENCHMARK.md) · [what the AI adds](AI.md) · [fixing the part](REPAIR.md)

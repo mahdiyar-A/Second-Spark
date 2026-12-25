@@ -1,4 +1,8 @@
-# Benchmark
+# Benchmark: 700 hidden faults, 7 boards
+
+![95.4% against 35.9%, in 5.7 answers instead of 12.2](img/show/results.webp)
+
+[What was run](#what-was-run) · [Results](#results) · [By board](#by-board) · [Every kind of miss](#every-kind-of-miss) · [Why the simulation is not too kind](#why-the-simulation-is-not-too-kind) · [Two sets of faults](#two-sets-of-faults) · [Run it](#run-it)
 
 **All results here are simulated.** They measure how well the fault finder reasons, not how it does on a bench full of real boards, which has not been tested yet.
 
@@ -28,6 +32,8 @@ Ranges are 95% Wilson intervals.
 | Unlisted fault correctly left unsolved | **100%** (94.8 to 100) | 100% | 100% | 98.6% |
 | Answers needed, on average | **5.7** | 6.1 | 12.2 | 6.2 |
 
+**A case takes 6 thousandths of a second** at the median to work through on the test machine, not counting the time to measure.
+
 - **Random order** keeps the same engine and only replaces the planner. The gap is what choosing the right test is worth.
 - **Rough bench** has three times the part drift and three times the slipped probes.
 - **The rule-based coach** starts from a complaint in words, not from ticked signs, so a little is lost in the reading.
@@ -43,6 +49,18 @@ Ranges are 95% Wilson intervals.
 | STM32 bench controller | 33 | 88.9% | 1 of 100 | 6.3 |
 | STM32 mini controller | 28 | 96.7% | 1 of 100 | 5.8 |
 | USB-C power board | 8 | 95.6% | 1 of 100 | 4.4 |
+
+## Every kind of miss
+
+29 of the 630 listed faults were not named. This is what they were:
+
+| Real fault | Missed | Wrongly named | What makes it hard |
+|---|---|---|---|
+| Resistor broken or missing | 11 | 1 | Many sit on signal lines where a meter sees little change |
+| Broken joint on a connector pin | 7 | 0 | Every pin has to be tried one by one |
+| Capacitor shorted inside | 5 | 2 | Looks like a dead regulator, or like its neighbours on the same line |
+| Wrong part fitted | 4 | 0 | The value is off, but not always enough to stand out |
+| Regulator with no output | 2 | 0 | On the smallest board, few readings can confirm it |
 
 ## The three it got wrong
 
@@ -78,3 +96,5 @@ python -m bench.run --split tune               # while developing
 python -m bench.run --split tune --count 20    # a quick look
 python -m bench.run --split tune --ai 5        # also compare live models, needs a key
 ```
+
+Next: [how the engine reasons](FAULT_FINDING.md) · [try to beat it](DEMO.md)

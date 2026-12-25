@@ -1,5 +1,7 @@
 # Built-in boards
 
+![The ESP32 board on the bench](../docs/img/workbench.webp)
+
 Seven open hardware designs with circuit facts and fault lists checked by hand. The demos and the benchmark use these.
 
 **These designs are not covered by the MIT licence of this project as a whole.** Each belongs to its designer, and its licence is in its own folder.

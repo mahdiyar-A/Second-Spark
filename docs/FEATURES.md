@@ -1,4 +1,16 @@
-# Features
+# Every feature
+
+**166 boards. 7,805 places to put a probe. One question: which part is it?**
+
+| | |
+|---|---|
+| **[Get your board in](#getting-a-board-on-the-bench)** | The drawer, a description, a photo, five file formats, by hand, or two boards side by side |
+| **[Measure it](#the-workbench)** | What every spot should read, your readings against it, and notes about this board |
+| **[Find the fault](#finding-the-fault-step-by-step)** | The next best test, suspects with odds, your theory put to the test |
+| **[Ask](#asking-questions)** | Answers about your exact board, with sources that light up |
+| **[Fix it](#fixing-it)** | The work card, help when you are stuck, and proof that it worked |
+| **[Keep it](#keeping-the-record)** | Versions, corrections, sticky notes, case file and report |
+| **[Practise](#practising)** | Three demos, breaking a board on purpose, and daring a friend |
 
 [Getting a board on the bench](#getting-a-board-on-the-bench) · [The workbench](#the-workbench) · [Finding the fault step by step](#finding-the-fault-step-by-step) · [Asking questions](#asking-questions) · [Fixing it](#fixing-it) · [Keeping the record](#keeping-the-record) · [Practising](#practising) · [The interface](#the-interface)
 
@@ -14,7 +26,9 @@
 
 ### Find it by describing it
 
-Type what you see: *"blue, USB-C, charges a battery"*. Boards that fit come forward, each with the reason it fits.
+Type what you see: *"blue, USB-C, charges a battery"*. Boards that fit come forward, each with the reason it fits, and with what does not: *"USB-C socket; battery charger. It is black, not blue."*
+
+![Boards that fit a description come forward](img/find.webp)
 
 ### Show it a photo
 
@@ -63,9 +77,12 @@ If you have a working one, it is the reference. Read the same spots on both, in 
 - **Type what your meter shows.** Each reading is held against a healthy board of the same design, marked fine, too low or too high at once, pinned to the pad, and weighed. This works for all 166 boards and for your own design file. The healthy values are solved from the circuit.
 - **Suspects so far**, with odds that move on every reading.
 - **Notes about this board**, described [below](#notes-about-this-board).
+- **A loupe** for the small parts, both sides of the board, and *Show me up close* for the pad you need.
 - **Parts and lines**, a searchable list that says in plain words what each one does.
 
 ![A reading held against a healthy ESP32 board](img/healthy.webp)
+
+![The loupe over an RP2040 board](img/loupe.webp)
 
 ### Notes about this board
 
@@ -92,14 +109,20 @@ Once you have readings, the notes start with what those say and which one to tak
 
 - **The next best test** is picked for you, with the exact pads, the meter setting and what the answer would tell you.
 - **Choose a different test** from the full list, sorted by how much each is expected to tell you.
+- **It uses your senses too.** Which part warms up first, does turning the USB plug over change anything, is the light on. Often the fastest test needs no meter.
 - **Suspects as a line-up.** Taller means more likely. Parts that have been cleared sit down. Open any of them to see the case for and against.
 - **Test my theory.** Say what you think it is and hear which readings agree and which do not.
 - **Test its checker.** Write something false and see it caught.
+- **Question the owner.** In a practice case, ask the person who brought the board what happened. They know nothing technical, just like a real one.
 - **The result** names a part only when the evidence is strong enough. You can swap, confirm, or disagree and carry on.
 
 ![The result, with the readings behind it and the parts ruled out](img/result.webp)
 
 ![A theory held against the readings](img/theory.webp)
+
+![The case for and against one suspect](img/dossier.webp)
+
+![Every other test, best first](img/tests.webp)
 
 ---
 
@@ -120,6 +143,8 @@ Ask anything about the board in front of you: what a part does, how to test it, 
 ---
 
 ## Fixing it
+
+The full guide, with every step and real answers, is in **[REPAIR.md](REPAIR.md)**.
 
 ![The work card for a regulator](img/mend.webp)
 

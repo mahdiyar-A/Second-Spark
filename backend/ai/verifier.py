@@ -937,7 +937,11 @@ _SAFETY = (
         r"\b(?:feel|touch)\s+(?:for|if|whether|to|it|each|the)\b[^.;]{0,30}\b(?:warm\w*|hot|heat)\b|"
         r"\b(?:touch|feel)\s+(?:it|the\s+\w+|\w+)\s+with\s+(?:your|a|bare)|\b(?:your|bare)\s+(?:finger"
         r"|fingers"
-        r"|hand|hands|tongue)\b|\bsoldering\s+iron|\bscrewdriver|\bpoke\b|\bfumes\b",
+        r"|hand|hands|tongue)\b|\bsoldering\s+iron|\bscrewdriver|\bpoke\b|\bfumes\b"
+        r"|\b(?:touch|feel)\s+\w+\s+to\s+(?:see|check|find|tell)\b"
+        r"|\b(?:bridg(?:e|ing)|jumper|short(?:ing)?(?:\s+out)?)\s+(?:over\s+|across\s+)?(?:the|a|that|your|this)\s+(?:\w+\s+)?fuse"
+        r"|\b(?:wire|foil|link|clip|jumper|solder|coin)\s+(?:over|across|instead\s+of|in\s+place\s+of)\s+(?:\w+\s+){0,2}fuse"
+        r"|\bfuse\b[^.;]{0,20}\b(?:with|by)\s+(?:a\s+|some\s+)?(?:\w+\s+)?(?:wire|foil|link|jumper|coin|paper\s?clip)\b",
         "Safety words come only from the app's fixed text, never from the AI.",
     ),
 )

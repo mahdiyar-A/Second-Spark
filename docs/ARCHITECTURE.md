@@ -1,8 +1,16 @@
 # Architecture
 
-[The one rule](#the-one-rule) · [The system](#the-system) · [One reading, start to finish](#one-reading-start-to-finish) · [Reading a board](#reading-a-board) · [Storage](#storage) · [The browser](#the-browser) · [Module map](#module-map) · [Decisions](#decisions)
+[The one rule](#the-one-rule) · [The system](#the-system) · [One reading, start to finish](#one-reading-start-to-finish) · [Reading a board](#reading-a-board) · [Storage](#storage) · [The browser](#the-browser) · [Module map](#module-map) · [When something fails](#when-something-fails) · [Decisions](#decisions)
 
 ---
+
+**A circuit solver that decides, an AI that talks, and a wall between them.**
+
+| | |
+|---|---|
+| **166** boards, **4,532** parts, **7,805** probe points | **5** design file formats, read into one shape |
+| **41** endpoints, **1** server process | **6 ms** to work through a benchmark case, at the median |
+| **1,980** tests on the server, the interface and in a real browser | **0** AI calls needed to name a broken part |
 
 ## The one rule
 
@@ -172,6 +180,20 @@ flowchart LR
 | `workshop/` | Uploads, photos, hand-written maps, comparing, breaking boards |
 | `versions/`, `voice/`, `partner/` | Saved steps, hands-free mode, theories and questions |
 | `ui/`, `api/` | Shared pieces, and the client with its types |
+
+## When something fails
+
+Free services run out, servers restart and people upload strange files. Each of these has a planned answer:
+
+| What goes wrong | What you notice |
+|---|---|
+| A model service is busy or down | The next one in line is asked. After two failures in a row, a service rests for a minute |
+| No model answers in time | The rule-based version takes over. Only photo reading has none, and it says so |
+| A model makes something up | The checker blocks the sentence, and the worked-out words appear instead |
+| The server restarts or changes | Nothing. The case travels in its own id, and your boards are in your browser |
+| A damaged or odd design file | A plain sentence about what is wrong with it |
+| A reading that cannot be right | It asks you to check the unit |
+| A fault that is not on the list | It says it does not know, and names nobody |
 
 ## Decisions
 

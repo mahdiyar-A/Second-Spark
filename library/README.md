@@ -1,10 +1,27 @@
 # Board library
 
+![Part of the drawer: 166 boards, drawn from their real files](../docs/img/show/boards.webp)
+
+**Real boards that people really own, each one already solved.** Open any of them and every pad knows what it should read.
+
 159 open hardware designs, read from their makers' own files. With the seven in [boards/](../boards/README.md), that makes the 166 boards in the drawer.
 
 **These designs are not covered by the MIT licence of this project.** Each belongs to its maker and keeps its own licence. The full licence texts are in [licences/](licences).
 
 Each design was converted from the maker's file into one JSON format: parts, pads, nets and drawing. Healthy readings are worked out from it when the board is opened. Those changes are ours, not the maker's, and no maker has endorsed this project.
+
+| Kind | Boards | | Maker | Boards |
+|---|---|---|---|---|
+| Development boards | 71 | | Adafruit | 84 |
+| Sensor boards | 39 | | SparkFun | 66 |
+| Radio boards | 13 | | Olimex | 6 |
+| Display boards | 9 | | Two others | 3 |
+| Chargers | 9 | | | |
+| USB adapters | 4 | | | |
+| Power boards | 3 | | | |
+| Other | 11 | | | |
+
+**Jump to:** [Adafruit](#adafruit) · [SparkFun](#sparkfun) · [Olimex](#olimex)
 
 | Licence | Boards |
 |---|---|

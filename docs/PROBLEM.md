@@ -1,5 +1,13 @@
 # The problem
 
+[Diagnosis, not repair](#a-dead-board-is-a-diagnosis-problem) · [The scale](#the-scale) · [The light is lying](#a-real-example-the-light-is-lying) · [Why the usual help falls short](#why-the-usual-help-falls-short) · [Who this is for](#who-this-is-for) · [What we set out to do](#what-we-set-out-to-do) · [What it leaves out](#what-it-leaves-out-on-purpose)
+
+---
+
+**A few cents killed it. The whole board gets binned.**
+
+![The light is on, the board is dead, and the light is lying](img/show/problem.webp)
+
 ## A dead board is a diagnosis problem
 
 When a small circuit board stops working, the repair itself is usually short. Heat, lift, clean, solder. The part is often a regulator, a capacitor or a connector joint, and often costs less than the postage.
@@ -15,6 +23,8 @@ To answer it by hand you have to:
 5. Choose the next measurement based on that, and keep all of it in your head.
 
 People who repair for a living do this without thinking. Everyone else buys a new board.
+
+And after all that, the repair has traps of its own: the wrong replacement, the part in the wrong way round, a pad that comes off with it.
 
 ## The scale
 
@@ -41,6 +51,13 @@ You can work through this exact fault in [DEMO.md](DEMO.md).
 
 **Repair shops** rarely take a small board, because an hour of skilled time costs more than the board.
 
+| | Knows your exact board | Tells you where to measure | Can say "I do not know" | Stays until it works |
+|---|:---:|:---:|:---:|:---:|
+| Search and forums | rarely | sometimes | yes | rarely |
+| General chatbot | no | in general terms | rarely | no |
+| Schematic | yes | no | | no |
+| **Second Spark** | **yes** | **yes** | **yes** | **yes** |
+
 ## Who this is for
 
 - **Students and makers** with a development board, a sensor or a charger that died on the desk.
@@ -58,6 +75,7 @@ You can work through this exact fault in [DEMO.md](DEMO.md).
 | "I do not know" is an answer | An unsettled case ends as *not solved*, with the list of who is left |
 | Teach while fixing | Every step says why it was chosen and what it ruled out |
 | Prove the repair | A repair is finished when the bad reading comes back healthy |
+| Stay for the hard part | A pad that came off or a part that will not move gets an answer for this board |
 
 ## What it leaves out on purpose
 
@@ -65,3 +83,5 @@ You can work through this exact fault in [DEMO.md](DEMO.md).
 - **Software faults.** It finds dead parts and bad joints. It does not debug your program.
 - **What happens inside a chip.** It can tell that a chip is shorting a supply line, but not which gate failed.
 - **High-speed and radio signals.** Everything here is found with an ordinary multimeter.
+
+Next: [how it is solved, feature by feature](FEATURES.md) · [take the tour](DEMO.md)

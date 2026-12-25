@@ -1,6 +1,10 @@
 # Running it
 
-[Quick start](#quick-start) · [Working on it](#working-on-it) · [Settings](#settings) · [Tests](#tests) · [Deploying](#deploying)
+[Quick start](#quick-start) · [Working on it](#working-on-it) · [Settings](#settings) · [Tests](#tests) · [Deploying](#deploying) · [Adding a board](#adding-a-board) · [When it does not start](#when-it-does-not-start)
+
+---
+
+**One server, one web page, no account and no key.** The solver, the suspects, the work cards and the checker all run on your own machine. A key only adds the parts where a model reads or writes words.
 
 ## Quick start
 
@@ -17,6 +21,20 @@ uvicorn backend.api.routes:app --port 8000
 ```
 
 Open <http://localhost:8000>. The server also serves the built web page.
+
+![The first screen, with the drawer of boards](img/library.webp)
+
+**First thing to try:** the [short tour](DEMO.md) works the same on your own copy.
+
+### What a key adds
+
+| | Without a key | With one free key |
+|---|---|---|
+| Healthy readings, suspects, next test, verdict | all of it | the same, no model involved |
+| Work card and *I am stuck* | worked out from the board | also worded for you |
+| Understanding a complaint | by rules | also unusual wording |
+| Questions | the common ones | nearly anything about the board |
+| Photo of a board | not available | reads the markings and finds the board |
 
 ## Working on it
 
@@ -73,7 +91,7 @@ Set any one. With several, the router moves on when one is busy or fails.
 
 ```bash
 ruff check .                                   # style
-pytest -q                                      # 1,828 server tests, no network needed
+pytest -q                                      # 1,836 server tests, no network needed
 cd web && npm run check                        # types, lint and 126 interface tests
 WEB_URL=http://localhost:8000 npm run e2e      # 18 browser tests against a running server, needs Google Chrome
 ```
@@ -110,3 +128,16 @@ Create `boards/<id>/` with four files, and it appears in the drawer:
 | `LICENSE` | The designer's licence |
 
 The easiest start is a copy of `boards/usbc-power`, which has only 8 parts.
+
+## When it does not start
+
+| You see | Do this |
+|---|---|
+| A page that only says *Not Found* | The web page is not built. Run `npm ci && npm run build` in `web/`, then start the server again |
+| `No module named backend` | Run `uvicorn` from the project folder, with the virtual environment active |
+| `Address already in use` | Another program has port 8000. Add `--port 8001` |
+| Answers never sound like an AI | Open `/api/ai`. It lists each service and what it answered |
+| *Reading a photo* is not possible | It needs a service that can see, such as Groq or Gemini |
+| A local model is always cut off | Raise `AI_DEADLINE` and `SECOND_SPARK_AI_SECONDS` |
+
+Next: [the API](API.md) · [the architecture](ARCHITECTURE.md)

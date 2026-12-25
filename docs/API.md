@@ -1,5 +1,11 @@
 # API
 
+[Boards](#boards) · [Library](#library) · [Your own board](#your-own-board) · [Cases](#cases) · [The coach](#the-coach) · [Hidden faults](#hidden-faults) · [Examples](#examples) · [Answers that are not 200](#answers-that-are-not-200)
+
+---
+
+**Everything the bench can do, your own code can do too.** Send a reading, get the suspects. Send a sentence, get the readings in it. Send a claim, find out if it is made up.
+
 41 endpoints under `/api`, all JSON. There are no accounts. A case id is random or encrypted, so having it is what gives access to the case.
 
 ## Boards
@@ -75,7 +81,11 @@ A board you bring gets an id that starts with `own-`. If the server has not met 
 | POST | `/plants` | Hide a fault and get a code |
 | POST | `/plants/{code}/open` | Open a fresh case from a code |
 
-## Example
+## Examples
+
+All of these are real answers. Start the server first, as in [RUNNING.md](RUNNING.md). Long ones are shortened.
+
+### Hold readings against a healthy board
 
 ```bash
 curl -s localhost:8000/api/boards/esp32-dev/check \
@@ -96,3 +106,110 @@ The answer holds a line for each reading, the leading suspects and the next test
   "next": {"id": "S:hot", "label": "Does the supply cut out, or does anything smell or feel warm from a few centimetres away?"}
 }
 ```
+
+An open line on the ohms range is sent as `"value": null`.
+
+### Turn a complaint into readings
+
+```bash
+curl -s localhost:8000/api/boards/esp32-dev/listen \
+  -H 'content-type: application/json' \
+  -d '{"text": "my esp wont boot, 3v3 rail is at 400mV"}'
+```
+
+```json
+{
+  "signs": [{"id": "no_run", "label": "The program does not run"}],
+  "readings": [{"id": "V:+3.3V", "label": "Voltage: 3.3 V rail", "value": 0.4, "display": "0.40 V"}],
+  "source": "worked out from the board"
+}
+```
+
+### Ask about a part
+
+```bash
+curl -s localhost:8000/api/boards/esp32-dev/ask \
+  -H 'content-type: application/json' \
+  -d '{"question": "What does U3 do and how do I test it?"}'
+```
+
+```json
+{
+  "text": "U3 (AMS1117-3.3) is the voltage regulator. It turns 5 V into 3.3 V [1]. It takes in 4.99 V and gives out 3.29 V, and at about 115 mA it burns 0.19 W as heat [2]. If it dies, the 3.3 V rail falls from 3.29 V to 0.10 V [3].",
+  "cites": [{"n": 3, "kind": "simulation", "label": "U3 giving no output", "detail": "The 3.3 V rail: 3.29 V to 0.10 V", "parts": ["U3"]}],
+  "steps": ["Looked up U3 and its three lines", "Worked out the numbers for U3 from the solved circuit", "Simulated U3 giving no output"],
+  "follow": ["What happens if U3 dies?", "How do I test U3?", "What should the 3.3 V rail read?"]
+}
+```
+
+Every source names the parts and lines it is about. That is how the board lights up while you read. Send `readings` along, and the answer is about your board as it is now.
+
+### Break a part
+
+```bash
+curl -s localhost:8000/api/boards/esp32-dev/break \
+  -H 'content-type: application/json' \
+  -d '{"part": "U3", "mode": "dead"}'
+```
+
+```json
+{
+  "label": "U3 gives no output",
+  "symptoms": [
+    {"id": "dark", "label": "The power light is off", "on": false},
+    {"id": "no_run", "label": "The program does not run", "on": true}
+  ],
+  "readings": [{"test_id": "V:+3.3V", "label": "Voltage: 3.3 V rail", "healthy": "3.13 V to 3.46 V", "before": "3.29 V", "after": "0.10 V"}]
+}
+```
+
+There it is, in one answer: the program does not run, and the light is still on.
+
+### Find a board from a description
+
+```bash
+curl -s localhost:8000/api/library/find \
+  -H 'content-type: application/json' \
+  -d '{"text": "blue, USB-C, charges a battery"}'
+```
+
+```json
+{
+  "matches": [
+    {"id": "lib-adafruit-micro-lipo-charger-usb-c", "why": "USB-C socket; battery charger; Adafruit Micro-Lipo Charger USB-C. It is black, not blue."},
+    {"id": "usbc-power", "why": "USB-C socket; blue. No battery charger or battery plug in its file."}
+  ]
+}
+```
+
+### Catch a made-up part
+
+Open a case with `POST /cases` and `{"board": "usbc-power", "mode": "practice"}`, then use its `id`:
+
+```bash
+curl -s localhost:8000/api/cases/$CASE/challenge \
+  -H 'content-type: application/json' \
+  -d '{"text": "U99 is shorted."}'
+```
+
+```json
+{
+  "blocked": true,
+  "violations": [{"span": "U99", "rule": "unknown_part", "reason": "There is no U99 on this board. That part is made up."}]
+}
+```
+
+## Answers that are not 200
+
+Errors carry a `detail`. Those from the bench itself are sentences you can show to a person.
+
+| Code | When | For example |
+|---|---|---|
+| `404` | A board, case or link does not exist | *"There is no board with that name."* |
+| `409` | Right request, wrong moment | *"Swap a part first, then measure again."* |
+| `422` | A value makes no sense, or the topic is refused | *"That reading is outside what this meter can show on this board. Check the unit."* |
+| `428` | This server has not met your own board | Send it again with the board attached |
+| `429` | Too many AI questions at once | *"Many people are asking at once."* |
+| `503` | No service can read a photo right now | Everything else keeps working |
+
+Next: [how it fits together](ARCHITECTURE.md) · [run it yourself](RUNNING.md)

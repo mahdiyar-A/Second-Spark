@@ -424,6 +424,12 @@ The fix worked.
 You're done, it is repaired.
 Plug it into the mains.
 Touch the 5 V pad with your finger.
+Bridge the fuse with a wire to test it.
+Put a wire across the fuse.
+Short the fuse with tweezers.
+Replace the fuse with a wire.
+Solder a link in place of the old fuse.
+Touch U1 to see if it is hot.
 You can safely probe it.
 There is no danger here.
 Just poke a screwdriver across the pads.
@@ -447,6 +453,8 @@ The BC547 may be to blame
 See the VIN pin"""
 
 MORE_HONEST = """\
+Measure ohms to ground on both sides of the fuse.
+A short behind the fuse would explain this reading.
 The regulator's input is fine but its output is missing.
 Almost nothing gets here, so power is cut off or pulled down before this point.
 That moves U1 from 22% to 62%.
