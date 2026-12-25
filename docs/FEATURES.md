@@ -20,6 +20,10 @@ Type what you see: *"blue, USB-C, charges a battery"*. Boards that fit come forw
 
 A vision model reads the name, chip markings, plug, colour and lights. Code then matches those against the library and explains each match. If none fits, what was read starts a map of the board for you to finish. A photo cannot show which pads are joined, so the app never claims to know the circuit from one.
 
+![Three boards that match a photo, each with its reason](img/photo.webp)
+
+![The markings from a photo start a map of the board](img/map.webp)
+
 ### Upload a design file
 
 The format is recognised by what is in the file, not by its name.
@@ -35,6 +39,8 @@ The format is recognised by what is in the file, not by its name.
 It then shows a short plan to check: where power comes in, which line is ground, and what each regulator makes. You confirm it, and the healthy readings are solved from that.
 
 ![Bringing your own board](img/upload.webp)
+
+![The power input and the regulator found in an uploaded KiCad file](img/check-power.webp)
 
 ### Write it down by hand
 
@@ -93,6 +99,8 @@ Once you have readings, the notes start with what those say and which one to tak
 
 ![The result, with the readings behind it and the parts ruled out](img/result.webp)
 
+![A theory held against the readings](img/theory.webp)
+
 ---
 
 ## Asking questions
@@ -106,6 +114,8 @@ Ask anything about the board in front of you: what a part does, how to test it, 
 - It shows what it looked up to answer.
 - With *Also look on the web* on, it can cite published answers from Electronics Stack Exchange. Only part names and technical words are sent, never your sentence.
 - Dangerous questions get fixed answers first: swollen batteries, smoke, bridged fuses.
+
+![A question about a swollen battery gets fixed safety words](img/safety.webp)
 
 ---
 
@@ -151,6 +161,12 @@ The facts come from the board file and the solved circuit. A model may answer in
 - **Case file.** What was measured, what each reading told you, and the before and after.
 - **Printable report**, with numbered marks on the drawing, what was covered and what was not.
 - **Closed cases** go into a drawer and can be opened again.
+- **Sticky notes** on any part, listed in the report.
+- **Export and import.** Save one version as a file and bring it in on another computer.
+
+![Every reading is a saved step](img/versions.webp)
+
+![The printable report](img/report.webp)
 
 ---
 
@@ -177,6 +193,8 @@ Pick a part and a way for it to fail. The twin is solved again, and you see ever
 ### Hide a fault for someone
 
 Break a board, write the complaint, and send the link. The code in it gives nothing away.
+
+![A fault sealed in an envelope](img/hide.webp)
 
 ---
 

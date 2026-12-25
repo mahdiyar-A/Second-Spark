@@ -19,7 +19,7 @@ To hunt it down, all you need is a cheap multimeter.
 
 ### [Open the live bench](https://second-spark-blue.vercel.app)
 
-[The problem](#a-few-cents-killed-it-the-whole-board-gets-binned) · [How it works](#dead-to-fixed-in-five-moves) · [The lie detector](#we-built-an-ai-then-we-built-a-lie-detector-for-it) · [Repair help](#it-does-not-leave-you-at-replace-u3) · [Features](#everything-it-can-do) · [Results](#it-finds-the-part) · [Run it](#run-it-yourself) · [Docs](#documentation)
+[Try these first](#eight-things-to-try-first) · [The problem](#a-few-cents-killed-it-the-whole-board-gets-binned) · [How it works](#dead-to-fixed-in-five-moves) · [The lie detector](#we-built-an-ai-then-we-built-a-lie-detector-for-it) · [Repair help](#it-does-not-leave-you-at-replace-u3) · [Features](#everything-it-can-do) · [Results](#it-finds-the-part) · [Run it](#run-it-yourself) · [Docs](#documentation)
 
 <br />
 
@@ -36,6 +36,27 @@ To hunt it down, all you need is a cheap multimeter.
 </div>
 
 ---
+
+## Eight things to try first
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/img/show/photo.webp" alt="A photo of a board, the markings read from it, and three boards that match" /><br /><b>Snap a photo. It finds your board.</b><br />The AI reads the tiny print on the chips and pulls the boards that match. No match? The markings start a map of your board, and you fill in the rest.<br /><sub><a href="https://second-spark-blue.vercel.app">Try it</a>: <i>Show a photo</i>, then <i>Use a sample picture</i></sub></td>
+    <td width="50%" valign="top"><img src="docs/img/show/say-it.webp" alt="One plain sentence turned into two signs and two readings, each with a tick box" /><br /><b>Say it like a human.</b><br />"The light is on but my code won't run." It turns that into signs and readings. You tick what is right.<br /><sub><a href="https://second-spark-blue.vercel.app/#board=esp32-dev">Try it</a>: <i>What is wrong with it?</i></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/img/show/suspects.webp" alt="Three line-ups of suspects: the regulator goes from 27% to 98%" /><br /><b>Watch the suspects fall.</b><br />Every reading moves every part. The innocent sit down until one is left standing.<br /><sub><a href="https://second-spark-blue.vercel.app">Try it</a>: <i>Demos</i>, then keep pressing Enter</sub></td>
+    <td width="50%" valign="top"><img src="docs/img/show/lie-detector.webp" alt="The claim that the 3.3 V rail reads 7.2 V is stamped Rejected" /><br /><b>We built an AI. Then a lie detector for it.</b><br />A made-up voltage, a part that is not there, a false accusation: rejected, with the reason.<br /><sub><a href="https://second-spark-blue.vercel.app">Try it</a>: open a demo, then <i>Test its checker</i></sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/img/show/kill-a-part.webp" alt="The regulator fails on a simulated twin and the 3.3 V rail goes dark while the light stays on" /><br /><b>Kill any part. See what goes dark.</b><br />Break it on a simulated twin and see every reading, line and light that changes.<br /><sub><a href="https://second-spark-blue.vercel.app/#board=esp32-dev">Try it</a>: <i>What if a part fails</i></sub></td>
+    <td width="50%" valign="top"><img src="docs/img/show/against-healthy.webp" alt="0.10 V is marked too low against a healthy 3.13 V to 3.46 V" /><br /><b>It knows what healthy looks like.</b><br />Type your reading. It is held against a healthy board of the same design, for all 166 designs. Got a working twin? Compare the two directly.<br /><sub><a href="https://second-spark-blue.vercel.app/#board=esp32-dev">Try it</a>: type <code>0.1</code> into the meter</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/img/show/lifted-pad.webp" alt="A pad came off, and the nearest place on the same line lights up" /><br /><b>Ripped a pad off? It has a plan.</b><br />Hit <i>I am stuck</i> and it finds the nearest place on the same line, 4 mm away, for a rescue wire.<br /><sub><a href="https://second-spark-blue.vercel.app/#board=esp32-dev">Try it</a>: press a part, then <i>How do I fix this?</i></sub></td>
+    <td width="50%" valign="top"><img src="docs/img/show/dare.webp" alt="An envelope that seals a hidden fault for somebody else" /><br /><b>Break a board. Dare a friend to fix it.</b><br />Hide a fault, seal it, send the link. The link gives nothing away.<br /><sub><a href="https://second-spark-blue.vercel.app/#board=esp32-dev">Try it</a>: <i>What if a part fails</i>, then <i>Hide this fault</i></sub></td>
+  </tr>
+</table>
 
 ## A few cents killed it. The whole board gets binned.
 
@@ -65,10 +86,6 @@ The full story is in [docs/PROBLEM.md](docs/PROBLEM.md).
 5. **Fix it. Prove it.** What to order, how to swap it, and the reading that shows it worked: 0.10 V before, 3.29 V after.
 
 <table>
-  <tr>
-    <td width="50%"><img src="docs/img/listen.webp" alt="A complaint in plain words turned into one sign and two readings to confirm" /><br /><sub><b>Say it in your own words.</b> Nothing counts until you tick it.</sub></td>
-    <td width="50%"><img src="docs/img/bench.webp" alt="The 3.3 V rail reads 0.10 V and the regulator rises to 80%" /><br /><sub><b>One reading, one answer.</b> 0.10 V on the 3.3 V rail, and the regulator jumps to the front.</sub></td>
-  </tr>
   <tr>
     <td width="50%"><img src="docs/img/mend.webp" alt="A work card for replacing the regulator, with the part to order and the checks to do first" /><br /><sub><b>The work card.</b> What to check first, what to order, which way round it goes.</sub></td>
     <td width="50%"><img src="docs/img/casefile.webp" alt="A closed case file showing the readings before and after the swap" /><br /><sub><b>The case file.</b> 0.10 V before, 3.29 V after. That is the proof.</sub></td>
@@ -142,11 +159,6 @@ Hit *I am stuck* on any step. Real answers, for the regulator U3 on the ESP32 bo
 | *I put it in the wrong way round* | If it already had power that way, do not turn it and use it again. Fit a new one, and measure ohms to ground before you plug in |
 | *It still reads short* | Look for a bridge between its pads, then go on along the 3.3 V rail: U2 is next, then C8, C5 and C6 |
 
-<div align="center">
-<img src="docs/img/stuck.webp" alt="A pad came off during the repair: the work card names the nearest pad on the same line, and both light up on the board" width="820" />
-<br /><sub>A pad came off. Both ends of the wire that saves it light up on the board.</sub>
-</div>
-
 The facts come from the board file and the solved circuit. The AI puts them in plain words, helps when you are stuck, and goes through the same lie detector.
 
 ## Everything it can do
@@ -162,6 +174,7 @@ The facts come from the board file and the solved circuit. The AI puts them in p
 - **A drawn board, not a list.** Every part and pad is where it really is, with a loupe, both sides, and probes that point to the spot.
 - **Suspects with odds** that update on every reading, and the evidence for and against each one.
 - **The next best test**, with the reason it was picked. Or choose your own.
+- **Test my theory.** Accuse a part, and it checks your claim against every reading.
 - **Compare with a healthy design.** Each reading is marked fine, too low or too high for that exact spot.
 - **Compare two boards.** One works, one does not? Read the same spots on both and see where they differ. No design file needed.
 - **Notes for this board:** what to measure first, which light can fool you, which small part takes everything down with it.
@@ -176,7 +189,8 @@ The facts come from the board file and the solved circuit. The AI puts them in p
 - **Work cards** for your exact part and the tools you own: what to check first, what to order, which way round it goes.
 - **I am stuck** on every step: a lifted pad, a part that will not move, a bridge, a lost part, still short.
 - **Swap and retest**, with before and after side by side.
-- **Versions.** Every step is saved, so you can go back and try another idea.
+- **Versions.** Every step is saved, so you can go back and try another idea, or export one and open it elsewhere.
+- **Sticky notes** on any part, and they come along in the report.
 - **Correct the board** when your part value or healthy range differs from the design.
 - **A printable report** of what was measured, what was found and what was ruled out.
 - **Keyboard first**, works on phones, and has a hands-free mode that reads steps aloud and takes spoken readings.
@@ -184,11 +198,11 @@ The facts come from the board file and the solved circuit. The AI puts them in p
 <table>
   <tr>
     <td width="50%"><img src="docs/img/library.webp" alt="The drawer of 166 boards, sorted by kind and drawn to scale" /><br /><sub><b>The drawer.</b> 166 boards, drawn to scale from their own design files.</sub></td>
-    <td width="50%"><img src="docs/img/whatif.webp" alt="The regulator fails on a simulated twin: the 3.3 V rail collapses while the power light stays on" /><br /><sub><b>What if?</b> The regulator is dead and the power light is still on. That light runs from 5 V.</sub></td>
+    <td width="50%"><img src="docs/img/check-power.webp" alt="An uploaded KiCad board with its power input and 3.3 V regulator marked" /><br /><sub><b>Upload.</b> Drop in the design file. It finds where the power comes in.</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/img/ask.webp" alt="An answer about the regulator with numbered sources" /><br /><sub><b>Ask.</b> The numbers come from this board's solved circuit, and each one has a source.</sub></td>
-    <td width="50%"><img src="docs/img/notes.webp" alt="Three notes about the ESP32 board, one of them that its power light can stay on with no 3.3 V" /><br /><sub><b>Board notes.</b> Worth knowing before you pick up the meter.</sub></td>
+    <td width="50%"><img src="docs/img/theory.webp" alt="The theory that U1 is shorted is stamped Contradicted, with the readings that speak against it" /><br /><sub><b>Bet against it.</b> Say who you think did it, and see which readings disagree.</sub></td>
   </tr>
 </table>
 
