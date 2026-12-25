@@ -254,4 +254,4 @@ docs/          Everything in the table above
 
 ## License
 
-The code is [MIT](LICENSE). The board designs belong to their makers and keep their own open licences, listed in [boards/](boards/README.md) and [library/](library/README.md). That includes the drawings of them in the screenshots.
+The code is [MIT](LICENSE). The board designs belong to their makers and keep their own open licences, listed in [boards/](boards/README.md) and [library/](library/README.md) That includes the drawings of them in the screenshots.
